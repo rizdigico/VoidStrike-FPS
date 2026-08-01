@@ -1,0 +1,33 @@
+{
+  "name": "voidstrike-fps",
+  "version": "1.0.0",
+  "description": "VoidStrike — browser FPS built on the arsenal single-file Three.js foundation",
+  "main": "index.html",
+  "scripts": {
+    "start": "http-server . -p 8080 -c-1",
+    "serve": "http-server . -p 8080 -c-1",
+    "test": "node test/run-e2e.js",
+    "test:ui": "http-server . -p 8080 -c-1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rizdigico/VoidStrike-FPS.git"
+  },
+  "keywords": [
+    "fps",
+    "threejs",
+    "browser-game",
+    "voidstrike"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/rizdigico/VoidStrike-FPS/issues"
+  },
+  "homepage": "https://github.com/rizdigico/VoidStrike-FPS#readme",
+  "devDependencies": {
+    "http-server": "^14.1.1",
+    "playwright": "^1.62.1"
+  }
+}
