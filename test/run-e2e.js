@@ -91,6 +91,17 @@ async function sendKey(page, code, down) {
   }, { code, down });
 }
 
+/**
+ * Freeze all enemies so the AI cannot interfere with deterministic assertions.
+ * Players now spawn at map-corner spawn points that can be within enemy LOS
+ * (and even on the same coordinates as an enemy spawn), so a "peaceful" spawn
+ * is no longer guaranteed. Defined on the page (window.__calmEnemies) so it can
+ * also run synchronously in the same task as startGame(). See note above.
+ */
+async function calmEnemies(page) {
+  await evaluate(page, () => { window.__calmEnemies(); });
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Ignore benign audio/SwiftShader chatter that headless Chromium produces.
@@ -127,6 +138,17 @@ const BENIGN = /AudioContext|NotAllowedError|SpeechSynthesis|swiftshader|softwar
       lockedEl = null;
       document.dispatchEvent(new Event('pointerlockchange'));
     };
+    // Deterministic-enemy helper for tests: freeze all AI so assertions are
+    // stable. Must run synchronously in the SAME task as startGame() — an enemy
+    // with clear LOS can fire on the very first frame after spawning.
+    window.__calmEnemies = function () {
+      const now = performance.now() / 1000;
+      VS.enemies.forEach((e) => {
+        e.speed = 0; e.state = 'patrol'; e.alertTimer = 0;
+        e.fireRange = 0; e.lastFire = now + 99999; e.respawnTimer = 99999;
+        e.dead = false; e.health = e.maxHealth = 100;
+      });
+    };
   });
 
   page.on('pageerror', (err) => { pageErrors.push(String(err)); });
@@ -140,22 +162,29 @@ const BENIGN = /AudioContext|NotAllowedError|SpeechSynthesis|swiftshader|softwar
     await page.waitForFunction(() => window.VS !== undefined, null, { timeout: 15000 });
   });
 
-  await test('weapon arsenal is complete (9 weapons, golden blade last)', async () => {
+  await test('weapon arsenal is complete (>=12 weapons, golden blade last)', async () => {
     const info = await evaluate(page, () => ({
       count: VS.WEAPONS.length,
       first: VS.WEAPONS[0].name,
       last: VS.WEAPONS[VS.WEAPONS.length - 1].name,
       hasCrossbow: VS.WEAPONS.some((w) => w.name === 'CROSSBOW'),
       hasRocket: VS.WEAPONS.some((w) => w.name === 'ROCKET LAUNCHER'),
+      hasMinigun: VS.WEAPONS.some((w) => w.name === 'MINIGUN'),
+      hasPlasma: VS.WEAPONS.some((w) => w.name === 'PLASMA RIFLE'),
+      hasGrenade: VS.WEAPONS.some((w) => w.name === 'GRENADE LAUNCHER'),
       rocketIsSplash: VS.WEAPONS.find((w) => w.name === 'ROCKET LAUNCHER').splash === true,
       crossbowIsProjectile: VS.WEAPONS.find((w) => w.name === 'CROSSBOW').type === 'projectile',
       goldenIsMelee: VS.WEAPONS[VS.WEAPONS.length - 1].melee === true,
+      minigunAuto: VS.WEAPONS.find((w) => w.name === 'MINIGUN').auto === true,
+      plasmaIsProjectile: VS.WEAPONS.find((w) => w.name === 'PLASMA RIFLE').type === 'projectile',
+      grenadeSplash: VS.WEAPONS.find((w) => w.name === 'GRENADE LAUNCHER').splash === true,
     }));
-    assert(info.count === 9, `expected 9 weapons, got ${info.count}`);
+    assert(info.count >= 12, `expected at least 12 weapons, got ${info.count}`);
     assert(info.first === 'KNIFE', `first weapon should be KNIFE, got ${info.first}`);
     assert(info.last === 'GOLDEN BLADE', `last weapon should be GOLDEN BLADE, got ${info.last}`);
-    assert(info.hasCrossbow && info.hasRocket, 'missing CROSSBOW or ROCKET LAUNCHER');
+    assert(info.hasCrossbow && info.hasRocket && info.hasMinigun && info.hasPlasma && info.hasGrenade, 'missing one of CROSSBOW/ROCKET LAUNCHER/MINIGUN/PLASMA RIFLE/GRENADE LAUNCHER');
     assert(info.rocketIsSplash && info.crossbowIsProjectile && info.goldenIsMelee, 'weapon type flags wrong');
+    assert(info.minigunAuto && info.plasmaIsProjectile && info.grenadeSplash, 'new weapon flags wrong');
   });
 
   await test('8 enemies are spawned', async () => {
@@ -165,7 +194,7 @@ const BENIGN = /AudioContext|NotAllowedError|SpeechSynthesis|swiftshader|softwar
 
   console.log('\n[2] Game start & HUD');
   await test('startGame initialises playing state and shows HUD', async () => {
-    await evaluate(page, () => VS.startGame());
+    await evaluate(page, () => { VS.startGame(); window.__calmEnemies(); }); // spawn can sit in enemy LOS
     const s = await evaluate(page, () => ({
       playing: VS.state.playing,
       paused: VS.state.paused,
@@ -218,8 +247,8 @@ const BENIGN = /AudioContext|NotAllowedError|SpeechSynthesis|swiftshader|softwar
   });
 
   await test('scroll wheel cycles within unlocked weapons (wraps)', async () => {
+    await evaluate(page, () => { VS.startGame(); window.__calmEnemies(); });
     await evaluate(page, () => {
-      VS.startGame();
       VS.state.maxUnlocked = 2;  // SMG unlocked (0,1,2)
       VS.state.currentWeapon = 2;
       VS.cycleWeapon(1);          // forward at max -> wraps to 0
@@ -238,9 +267,16 @@ const BENIGN = /AudioContext|NotAllowedError|SpeechSynthesis|swiftshader|softwar
     await evaluate(page, () => { VS.state.currentWeapon = 1; VS.state.ammo[1] = 1; VS.state.reserveAmmo[1] = 60; VS.reload(); });
     const mid = await evaluate(page, () => ({ reloading: VS.state.reloading, ammo: VS.state.ammo[1] }));
     assert(mid.reloading, 'reload should set reloading=true');
-    await sleep(1700); // pistol reloadTime = 1.5s
-    const end = await evaluate(page, () => ({ reloading: VS.state.reloading, ammo: VS.state.ammo[1], reserve: VS.state.reserveAmmo[1] }));
-    assert(!end.reloading, 'reload should finish');
+    // Poll for completion: headless swiftshader can stall rAF on early frames,
+    // so a fixed sleep is flaky — wait up to 8s of wall time instead.
+    const deadline = Date.now() + 8000;
+    let end = null;
+    while (Date.now() < deadline) {
+      end = await evaluate(page, () => ({ reloading: VS.state.reloading, ammo: VS.state.ammo[1], reserve: VS.state.reserveAmmo[1] }));
+      if (!end.reloading) break;
+      await sleep(150);
+    }
+    assert(end && !end.reloading, 'reload should finish');
     assert(end.ammo === 15 && end.reserve === 46, `ammo 15/46 expected, got ${end.ammo}/${end.reserve}`);
   });
 
@@ -254,8 +290,10 @@ const BENIGN = /AudioContext|NotAllowedError|SpeechSynthesis|swiftshader|softwar
 
   console.log('\n[4] Combat');
   await test('hitscan fire damages a nearby enemy', async () => {
+    await evaluate(page, () => { VS.startGame(); window.__calmEnemies(); });
     await evaluate(page, () => {
-      VS.startGame();
+      // Player spawns at the map corner now — stand on the axis in front of the enemy.
+      VS.teleport(0, 1.7, 20);
       // Place an enemy directly in front of the player for a guaranteed hit.
       const e = VS.enemies[0];
       e.group.position.set(0, 1.5, 8);
@@ -333,7 +371,7 @@ const BENIGN = /AudioContext|NotAllowedError|SpeechSynthesis|swiftshader|softwar
   await test('golden blade kill triggers victory screen', async () => {
     await evaluate(page, () => {
       VS.startGame();
-      VS.state.currentWeapon = 8; // GOLDEN BLADE
+      VS.state.currentWeapon = VS.WEAPONS.length - 1; // GOLDEN BLADE (victory weapon)
       VS.kill(3);
     });
     await sleep(400);
@@ -350,7 +388,8 @@ const BENIGN = /AudioContext|NotAllowedError|SpeechSynthesis|swiftshader|softwar
 
   console.log('\n[5] Damage, death & respawn');
   await test('taking damage reduces health and shows damage overlay', async () => {
-    await evaluate(page, () => { VS.startGame(); VS.hurt(40, 'Wraith'); });
+    await evaluate(page, () => { VS.startGame(); window.__calmEnemies(); }); // exact health assert
+    await evaluate(page, () => { VS.hurt(40, 'Wraith'); });
     const s = await evaluate(page, () => ({ health: VS.state.health, overlay: document.getElementById('damageOverlay').style.opacity }));
     assert(s.health === 60, `health should be 60, got ${s.health}`);
     assert(s.overlay === '0.6', 'damage overlay should flash');
@@ -416,6 +455,141 @@ const BENIGN = /AudioContext|NotAllowedError|SpeechSynthesis|swiftshader|softwar
     await evaluate(page, () => VS.fire());
     const ammoAfter = await evaluate(page, () => VS.state.ammo[0]);
     assert(ammoBefore === ammoAfter, 'dead player cannot fire');
+  });
+
+  console.log('\n[7] Game modes');
+  await test('classic: kill ladder starts at KNIFE (killsToUpgrade=1)', async () => {
+    const s = await evaluate(page, () => {
+      VS.setMode('classic'); VS.startGame();
+      return { ktu: VS.state.killsToUpgrade, max: VS.state.maxUnlocked, mode: VS.getModesInfo().mode };
+    });
+    assert(s.ktu === 1 && s.max === 0 && s.mode === 'classic', `classic ladder wrong: ktu=${s.ktu} max=${s.max} mode=${s.mode}`);
+    const k = await evaluate(page, () => { VS.kill(0); return { kills: VS.state.kills, score: VS.getModesInfo().score }; });
+    assert(k.kills === 1 && k.score === 1, `classic kill should count, got kills=${k.kills} score=${k.score}`);
+  });
+
+  await test('deathmatch: all weapons unlocked, first to 20 wins', async () => {
+    await evaluate(page, () => { VS.setMode('deathmatch'); VS.startGame(); });
+    const s = await evaluate(page, () => ({
+      ktu: VS.state.killsToUpgrade,
+      max: VS.state.maxUnlocked,
+      mode: VS.getModesInfo().mode,
+    }));
+    assert(s.ktu === 9999, `deathmatch ladder should be disabled, ktu=${s.ktu}`);
+    assert(s.max === (await evaluate(page, () => VS.WEAPONS.length)) - 1, `deathmatch should unlock every weapon, max=${s.max}`);
+    assert(s.mode === 'deathmatch', `mode should be deathmatch, got ${s.mode}`);
+    await evaluate(page, () => { for (let i = 0; i < 20; i++) VS.kill(i % 8); });
+    const w = await evaluate(page, () => ({
+      won: VS.state.won,
+      playing: VS.state.playing,
+      shown: document.getElementById('victoryScreen').style.display === 'flex',
+      score: VS.getModesInfo().score,
+    }));
+    assert(w.won && !w.playing && w.shown, 'deathmatch should end in victory at 20 kills');
+    assert(w.score === 20, `deathmatch score should be 20, got ${w.score}`);
+  });
+
+  await test('survival: 3 lives, wave 1, all weapons, auto-respawn on death', async () => {
+    await evaluate(page, () => { VS.setMode('survival'); VS.startGame(); window.__calmEnemies(); }); // post-respawn health assert must be exact
+    const s = await evaluate(page, () => ({
+      lives: VS.getModesInfo().lives,
+      wave: VS.getModesInfo().wave,
+      max: VS.state.maxUnlocked,
+    }));
+    assert(s.lives === 3 && s.wave === 1, `survival start wrong: lives=${s.lives} wave=${s.wave}`);
+    assert(s.max === (await evaluate(page, () => VS.WEAPONS.length)) - 1, `survival should unlock all weapons, max=${s.max}`);
+    await evaluate(page, () => VS.hurt(1000, 'Wraith'));
+    const d = await evaluate(page, () => ({
+      lives: VS.getModesInfo().lives,
+      dead: VS.state.dead,
+      shown: document.getElementById('deathScreen').style.display === 'flex',
+    }));
+    assert(d.lives === 2 && d.dead && d.shown, `survival death should cost a life, lives=${d.lives} dead=${d.dead} shown=${d.shown}`);
+    await sleep(1600); // survival auto-respawn fires at 1.2s
+    const r = await evaluate(page, () => ({ dead: VS.state.dead, health: VS.state.health }));
+    assert(!r.dead && r.health === 100, `survival should auto-respawn, dead=${r.dead} hp=${r.health}`);
+  });
+
+  await test('timed: 60s countdown ticks down and kills count', async () => {
+    await evaluate(page, () => { VS.setMode('timed'); VS.startGame(); });
+    const t0 = await evaluate(page, () => VS.getModesInfo().timeLeft);
+    assert(t0 === 60, `timed should start at 60s, got ${t0}`);
+    await sleep(1500);
+    const t1 = await evaluate(page, () => VS.getModesInfo().timeLeft);
+    assert(t1 < 60, `timed countdown should tick, still ${t1}`);
+    await evaluate(page, () => VS.kill(0));
+    const k = await evaluate(page, () => ({ kills: VS.state.kills, mode: VS.getModesInfo().mode }));
+    assert(k.kills === 1 && k.mode === 'timed', `timed kill should count, kills=${k.kills} mode=${k.mode}`);
+  });
+
+  // Back to a clean classic state for the remaining tests.
+  await evaluate(page, () => { VS.setMode('classic'); VS.startGame(); });
+
+  console.log('\n[8] Maps');
+  await test('all maps registered, each builds and spawns the player at eye height', async () => {
+    const info = await evaluate(page, () => VS.getMapInfo());
+    assert(info.count >= 5, `expected at least 5 maps, got ${info.count}`);
+    assert(info.id === 'nexus' && info.index === 0, 'initial map should be nexus at index 0');
+    for (let i = 0; i < info.count; i++) {
+      const r = await evaluate(page, (idx) => { VS.setMap(idx); VS.startGame(); return VS.getMapInfo(); }, i);
+      assert(r.index === i, `map ${i} should be active, got index ${r.index}`);
+      const cam = await evaluate(page, () => VS.getCamera());
+      assert(cam.y === 1.7, `player eye height wrong on map ${i}, y=${cam.y}`);
+    }
+    await evaluate(page, () => { VS.setMap(0); VS.startGame(); });
+    const reset = await evaluate(page, () => VS.getMapInfo());
+    assert(reset.id === 'nexus', `reset should return to nexus, got ${reset.id}`);
+  });
+
+  console.log('\n[9] Line-of-sight wall blocking');
+  await test('enemy fire is blocked by walls (no shooting through cover)', async () => {
+    await evaluate(page, () => { VS.setMode('classic'); VS.startGame(); window.__calmEnemies(); });
+    await evaluate(page, () => {
+      VS.teleport(0, 1.7, 25); // north of the nexus central tower (spans z -6..6)
+      const e = VS.enemies[0];
+      e.group.position.set(0, 1.5, -25); // other side of the tower
+      e.group.updateMatrixWorld(true);
+      e.health = 100; e.maxHealth = 100; e.dead = false;
+      e.state = 'chase'; e.alertTimer = 10; e.lastFire = 0;
+      e.fireRate = 0.05; e.fireRange = 90; // fires constantly, would hit if LOS were clear
+    });
+    for (let i = 0; i < 8; i++) {
+      await evaluate(page, () => VS.stepOnce(0.4));
+      await sleep(60);
+    }
+    const s = await evaluate(page, () => ({ health: VS.state.health, fired: VS.enemies[0].lastFire, kills: VS.state.kills }));
+    assert(s.health === 100, `player should take NO damage through the tower, health=${s.health}`);
+    assert(s.fired > 0, 'enemy should have fired (shots were wall-blocked)');
+    assert(s.kills === 0, 'no kills should have happened');
+  });
+
+  console.log('\n[10] Main menu');
+  await test('menu opens with mode/map cards and play button starts the selected setup', async () => {
+    await evaluate(page, () => { VS.setMode('classic'); VS.startGame(); VS.pauseGame(); });
+    await page.click('#quitBtn');
+    const q = await evaluate(page, () => ({ blocker: document.getElementById('blocker').style.display, paused: VS.state.paused }));
+    assert(q.blocker === 'flex' && !q.paused, `quit should return to blocker, blocker=${q.blocker} paused=${q.paused}`);
+    await page.click('#menuBtn');
+    const m = await evaluate(page, () => ({
+      menu: document.getElementById('mainMenu').style.display,
+      blocker: document.getElementById('blocker').style.display,
+      maps: document.querySelectorAll('#menuMaps .map-card').length,
+      modes: document.querySelectorAll('#menuModes .mode-card').length,
+      diffs: document.querySelectorAll('#menuDifficulty .diff-card').length,
+    }));
+    assert(m.menu === 'flex' && m.blocker === 'none', 'menu should open over the blocker');
+    assert(m.maps >= 5 && m.modes === 4 && m.diffs === 3, `cards wrong: maps=${m.maps} modes=${m.modes} diffs=${m.diffs}`);
+    await evaluate(page, () => { document.querySelectorAll('#menuMaps .map-card')[1].click(); });
+    await page.click('#menuPlayBtn');
+    const p = await evaluate(page, () => ({
+      playing: VS.state.playing,
+      mapIndex: VS.state.mapIndex,
+      infoIndex: VS.getMapInfo().index,
+      mode: VS.state.mode,
+    }));
+    assert(p.playing && p.mapIndex === 1 && p.infoIndex === 1 && p.mode === 'classic', `play button should start selected map, playing=${p.playing} idx=${p.infoIndex} mode=${p.mode}`);
+    // Clean slate for the final error sweep.
+    await evaluate(page, () => { VS.setMode('classic'); VS.setMap(0); VS.startGame(); });
   });
 
   await test('no page errors or console errors across the whole run', async () => {

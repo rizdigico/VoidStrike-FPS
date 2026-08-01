@@ -1,128 +1,171 @@
 # VoidStrike
 
-A fast, chaotic, **single-file browser FPS** built on Three.js. No build step, no bundler, no server-side game code — the whole game lives in **one `index.html`** you can just open in a browser.
+A fast, chaotic **browser FPS** built on Three.js. No bundler, no build step —
+the whole game is a single self-contained page you can play offline in any
+modern browser. Start with a knife, fight through waves of AI bots, and make
+every kill count: **gun-game ladder, team deathmatch, survival horde, and timed
+kill races**, across five hand-built arenas.
 
-You start with a humble knife and fight waves of AI bots. Every kill upgrades you to the next weapon. Make it all the way to the **Golden Blade** and land the final kill to win. Think classic gun-game, but running entirely in your browser.
+## Quick start
+
+```bash
+npm start          # serves http://localhost:8080 and opens the game
+# or, with no install:
+npx http-server . -p 8080
+```
+
+Then click **ENTER THE VOID** — or open `index.html` directly (works best over
+HTTP for pointer-lock/mouselook).
 
 ## Features
 
-- **9-weapon gun game** — knife → pistol → SMG → shotgun → rifle → sniper → crossbow → rocket launcher → golden blade, one kill at a time
-- **AI bots** that wander, chase, strafe, and shoot back
-- **Hitscan + projectile combat** — hitscan pellets with spread, and physics-driven crossbow bolts and explosive rockets with splash damage
-- **Headshots** (2.5× damage) with damage numbers and hit markers
-- **Sprint, crouch, jump, reload, auto-reload** and full first-person movement with bob and step sounds
-- **HUD** with health, ammo, kill feed, objective tracker, minimap, damage indicators and a live weapon wheel
-- **Procedural audio** via Web Audio API (no audio files needed) — gunshots, explosions, hits, reloads, upgrades, deaths
-- **Pause** (Esc) and **death / victory screens** with instant respawn
-- Offline-capable: ships with a local copy of Three.js and falls back to a CDN only if it's missing
-
-## Run It
-
-### The easy way (just open the file)
-
-The entire game is self-contained in `index.html` plus a local `three.r128.min.js`. If both files sit side by side, **no internet connection is needed at all**.
-
-> Double-click `index.html`, or drag it into any modern browser. That's it.
-
-### Serve it locally (recommended)
-
-Some browsers are picky about `file://` pages — pointer lock and other APIs behave more reliably over HTTP:
-
-```bash
-npm start          # serves the folder at http://localhost:8080 and opens it
-# or without installing:
-npx http-server .
-```
-
-`npm start` runs `http-server` from devDependencies with caching disabled. No installation is required beyond Node for the `npx` variant.
+- **4 game modes** — Classic (gun-game to the Golden Blade), Deathmatch (first
+  to 20), Survival (5 waves × 30s, 3 lives, enemies toughen each wave), and
+  Timed (most kills in 60s). Each mode has its own objective HUD and a restart
+  button.
+- **5 arenas** — Nexus Arena, Warehouse Depot, Crystal Courtyard, Neon Warp, and
+  Shattered Towers. Pick your battleground from the in-game setup menu.
+- **12-weapon progression** — knife → pistol → SMG → shotgun → rifle → sniper →
+  crossbow → rocket launcher → minigun → plasma rifle → grenade launcher →
+  golden blade. Each kill upgrades you (Classic only); every mode can also
+  unlock the full arsenal.
+- **HITSCAN + projectile combat** — accurate hitscan weapons with bloom, plus
+  physics-driven crossbow bolts, rockets, plasma bolts and grenades that arc,
+  collide, and detonate with area splash.
+- **Wall-bouncing AI** — bots can *see* you through line-of-sight raycasts and
+  cannot shoot through walls (or each other). Rushers, Grunts, Tanks and
+  Snipers pick their engagement distance per class.
+- **3 difficulty levels** — Easy / Normal / Hard scale enemy health and fire
+  rate.
+- **Headshots** (2.5× damage) with floating damage numbers and hit markers.
+- **Full FPS movement** — sprint, crouch, jump, slide-bob, view-model sway,
+  procedural muzzle flash and screen shake.
+- **Procedural audio** — every gunshot, hit, explosion, reload and voice cue is
+  generated at runtime with the Web Audio API. No asset files needed.
+- **Complete HUD** — health, ammo/magazine, kill feed, weapon wheel, objective
+  tracker, minimap, damage overlay, hit/miss markers, mode badges, wave & timer.
+- **Pause / death / victory** screens with fast respawn and "play again".
 
 ## Controls
 
 | Input | Action |
 |-------|--------|
-| **W A S D** (or arrow keys) | Move |
+| **W A S D** (or arrows) | Move |
 | **Mouse** | Aim / look |
 | **Left Click** | Shoot (hold for automatic weapons) |
-| **R** | Reload |
+| **R** | Reload (manual; auto-reloads when the mag is empty) |
 | **Space** | Jump |
-| **Shift** | Sprint |
-| **Ctrl** | Crouch (moves slower, harder to hit) |
-| **1 – 9** | Select weapon (unlocked weapons only) |
+| **Shift** | Sprint (faster on light weapons) |
+| **Ctrl** | Crouch (lower eye height, smaller target) |
+| **1 – 9** | Select a weapon (only unlocked ones) |
 | **Scroll Wheel** | Cycle through unlocked weapons |
 | **Esc** | Pause / resume |
-| **Click** the start screen | Lock pointer & begin |
+| **Enter the Void / PLAY** | Lock pointer & start |
+
+## Game modes
+
+| Mode | How you win | Weapons | Extra |
+|------|-------------|---------|-------|
+| **Classic** | Kill with the **Golden Blade** | Earn one per kill (ladder) | Gun-game |
+| **Deathmatch** | First to 20 kills | All unlocked | Score HUD |
+| **Survival** | Survive 5 waves | All unlocked, full ammo each wave | 3 lives, wave boss-scaling |
+| **Timed** | Most kills in 60s | All unlocked | Countdown timer |
+
+The mode/map/difficulty are selected in the **GAME SETUP** menu (`menuBtn`)
+before you start, and the **QUIT TO MENU** button (`quitBtn`) drops you back to
+the blocker at any time.
 
 ## Weapons
 
-Progression order — one kill advances you to the next weapon. Melee weapons never run out of ammo.
-
 | # | Weapon | Type | Notes |
 |---|--------|------|-------|
-| 1 | **Knife** | Melee | Silent, fast, brutal up close. Fastest movement. |
-| 2 | **Pistol** | Hitscan | Reliable sidearm. Accurate and quick to reload. |
-| 3 | **SMG** | Auto hitscan | High fire rate, shreds at close range. |
-| 4 | **Shotgun** | Hitscan | 8 pellets per shell — devastating up close, useless far away. |
-| 5 | **Rifle** | Auto hitscan | Balanced automatic for mid-range fights. |
-| 6 | **Sniper** | Hitscan | Huge damage, pin-point accurate, slow. Land those headshots. |
-| 7 | **Crossbow** | Projectile | Silent heavy bolt. Pure damage, no splash. |
-| 8 | **Rocket Launcher** | Projectile | Single rocket with area splash damage. Watch your own feet. |
-| 9 | **Golden Blade** | Melee | The endgame. One kill with it and **you win**. |
+| 1 | **Knife** | Melee | Infinite ammo, fastest movement |
+| 2 | **Pistol** | Hitscan | Reliable, quick reload (15+60) |
+| 3 | **SMG** | Auto hitscan | 30-round mag, shreds up close (30+120) |
+| 4 | **Shotgun** | Hitscan | 8 pellets/shell, 25m range (6+30) |
+| 5 | **Rifle** | Auto hitscan | Balanced 5.56mm, 120m range (25+100) |
+| 6 | **Sniper** | Hitscan | 95 dmg, 200m, pin-point (5+20) |
+| 7 | **Crossbow** | Projectile | Silent heavy bolt, 110 dmg, no splash (4+24) |
+| 8 | **Rocket Launcher** | Projectile | Splash radius 7, watch your feet (1+8) |
+| 9 | **Minigun** | Auto hitscan | 100-round mag, 15 dmg/shot, bloom (100+300) |
+| 10 | **Plasma Rifle** | Projectile | 60 dmg, 3.5m splash, energy bolt (12+60) |
+| 11 | **Grenade Launcher** | Projectile | 90 dmg, 8m splash, arcing (4+16) |
+| 12 | **Golden Blade** | Melee | Infinite ammo. Finish the game with it |
 
-Headshots deal **2.5× damage** and are worth chasing on every weapon.
+Headshots deal **2.5× damage** and light up the screen with a red hit marker.
 
-## Mechanics
+## Arenas
 
-- **Gun game progression** — each kill instantly upgrades you to the next weapon with full ammo. Locked weapons show up greyed out on the weapon wheel until you earn them.
-- **Sprint** — hold Shift to move faster. Heavier weapons (sniper, rocket launcher, shotgun) are slower even at sprint; knives let you fly around the map. Sprinting is based on your equipped weapon's move-speed modifier.
-- **Crouch** — hold Ctrl to duck to a lower eye height; you move slower but present a smaller target.
-- **Jump** — Space. Useful for clearing crates, dodging bots, and generally being hard to hit.
-- **Reload** — manual with R, or automatic when your mag runs dry. Watch your ammo.
-- **Projectiles** — crossbow bolts and rockets are real physics objects: they fly, arc, collide with the map, and rockets detonate on impact with a damage-dealing explosion that can hurt you too.
-- **Bots** — AI enemies roam the map, detect you, chase, strafe, and shoot back within range. Kill them to climb the weapon ladder. They respawn so the pressure never stops.
-- **Health & respawn** — take damage and the screen flashes red. When you drop, hit **Respawn** and jump right back in — your weapon progress is kept.
-- **Win** — get a kill with the **Golden Blade** and the game is yours.
+1. **Nexus Arena** — breached orbital dock, three-lane combat with a central
+   tower for hard cover.
+2. **Warehouse Depot** — rusted cargo stacks and conveyor lanes.
+3. **Crystal Courtyard** — reflective open plaza with sightlines for snipers.
+4. **Neon Warp** — dark, neon-lit corridors and moving cover.
+5. **Shattered Towers** — multi-level ruins with vertical play.
 
-## Tech
+## Architecture
 
-- [Three.js `r128`](https://threejs.org/) — local copy with CDN fallback
-- Vanilla JavaScript, all game logic in one `<script>` block
-- Web Audio API for fully procedural sound (no asset files)
-- Pointer Lock API for mouse-look
-- Everything is drawn with Three.js primitives — no textures, no models, no assets
-
-## Project Structure
+The game is vanilla JavaScript split into small, single-responsibility modules
+loaded in dependency order by `index.html`:
 
 ```
-arsenal-fps/
-├── index.html          # The entire game. HTML + CSS + JS in one file.
-├── three.r128.min.js   # Local Three.js copy (offline play; CDN fallback if removed)
-├── test/
-│   └── run-e2e.js      # Playwright end-to-end suite
-├── package.json        # Dev/test tooling only (start + test scripts)
-└── README.md
+index.html            # markup + CSS + Three.js loader + SPA routing
+three.r128.min.js     # local Three.js (offline) — CDN fallback if missing
+js/
+├── audio.js          # procedural Web Audio sound bank
+├── weapons.js        # 12-weapon definition table (damage, fire rate, spread, splash, color)
+├── core.js           # state, renderer, camera, lights, fog, atmosphere, globals
+├── maps.js           # 5 arena definitions + buildMap / map switching
+├── viewmodel.js      # first-person weapon model / sway / flash
+├── entities.js       # enemy classes, AI (patrol→chase, LOS, strafe), spawns
+├── input.js          # keyboard / mouse / wheel bindings
+├── game.js           # loop, fire/combat, projectiles, explosions, movement, game flow
+├── ui.js             # HUD, kill feed, weapon wheel, objective, crosshair styles
+├── physics.js        # line-of-sight raycasts, knockback, recoil, bloom, spread
+├── modes.js          # Classic / Deathmatch / Survival / Timed mode hooks + DOM badges
+├── boot.js           # `window.VS` test/debug hook + event wiring + gameLoop start
+└── menu.js           # main-menu cards (mode/map/difficulty), settings, volume routing
+test/
+└── run-e2e.js        # Playwright end-to-end suite
+package.json          # dev tooling: `start` + `test`
 ```
+
+**Physics & combat notes**
+- Enemy vision/fire use a `THREE.Raycaster` against every `mapObject` wall, so
+  bots **cannot shoot through walls** — blocked shots spawn a wall tracer and
+  deal no damage.
+- Rockets, plasma bolts and grenades obey gravity where appropriate and
+  resolve on impact, map collision, range expiry, or `y > 50`.
+- Bloom/recoil/knockback helpers are applied through a guarded API so script
+  load order is never brittle (`typeof === 'function'` checks).
 
 ## Testing (Playwright)
 
-The repo ships a full end-to-end suite that boots the real game in headless Chromium and verifies page load, the 9-weapon arsenal, HUD state, firing/ammo/fire-rate, reload (manual + auto), weapon-switch bounds, hitscan damage, kills/upgrades/killfeed, crossbow & rocket projectiles, explosions, the victory sequence, damage/death/respawn, movement, crouch, pause/resume, and a final zero page-error check.
+The repo ships a **33-check** end-to-end suite that boots the real game in
+headless Chromium and verifies page load, the 12-weapon arsenal, HUD object
+text, firing/ammo/fire-rate, reload (manual + auto), weapon-switch bounds,
+scroll wrapping, hitscan damage, kills/upgrades/killfeed, projectile spawns,
+projectile resolution, splash damage, the Golden Blade victory, damage/death/
+respawn, movement/crouch, pause/resume, **game modes (victory + survival
+auto-respawn + timed countdown)**, **map switching**, an **LOS wall-block
+test that proves bots can't shoot through the Nexus tower**, and the
+**main-menu card + play-button wiring** — ending with a zero page-error sweep.
 
 ```bash
-npm install          # install dev deps (playwright, http-server)
-npx playwright install chromium   # downloads the browser binary
-npm test             # runs the E2E suite against http://localhost:8097
+npm install                 # playwright + http-server (dev only)
+npx playwright install chromium
+npm test                    # runs the E2E suite against http://localhost:8097
 ```
 
-> These are dev-only dependencies — the game itself has **zero** runtime dependencies and needs no `npm install` to play.
+> These are *dev-only* dependencies — the game itself has **zero** runtime
+> dependencies and runs with no install.
 
-## Heritage
+## Run it locally
 
-VoidStrike grew out of an earlier prototype internally code-named *arsenal*. That legacy lives on only in the repo/folder names — the game is entirely VoidStrike now.
-
-## Credits
-
-- Built with [Three.js](https://threejs.org/) (MIT)
-- Sound: generated at runtime with the Web Audio API
-- Everything else: hand-rolled vanilla JS in a single HTML file
+```bash
+npm start          # http-server . -p 8080 -c-1
+open http://localhost:8080
+```
 
 ## License
 
