@@ -34,11 +34,22 @@ document.addEventListener('keyup', (e) => {
   if (e.code === 'KeyH') { /* inspect stays latched until toggled */ }
 });
 
+var _lookX = null, _lookY = null;
 document.addEventListener('mousemove', (e) => {
   if (!state.playing || state.dead || state.paused) return;
+  const locked = !!document.pointerLockElement;
+  let dx = e.movementX || 0;
+  let dy = e.movementY || 0;
+  if (!locked) {
+    // Preview / iframe fallback: hold LMB and drag to look.
+    if (!mouseDown && !mouseRight) { _lookX = _lookY = null; return; }
+    if (_lookX != null) { dx = e.clientX - _lookX; dy = e.clientY - _lookY; }
+    else { dx = 0; dy = 0; }
+    _lookX = e.clientX; _lookY = e.clientY;
+  }
   const sens = (state.settings.sensitivity || 1) * (state.ads ? 0.55 : 1);
-  state.yaw -= e.movementX * 0.002 * sens;
-  state.pitch -= e.movementY * 0.002 * sens;
+  state.yaw -= dx * 0.002 * sens;
+  state.pitch -= dy * 0.002 * sens;
   state.pitch = Math.max(-Math.PI / 2.1, Math.min(Math.PI / 2.1, state.pitch));
 });
 

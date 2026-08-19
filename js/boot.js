@@ -8,8 +8,24 @@ document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement && state.playing && !state.dead && !state.won && !state.paused) pauseGame();
 });
 renderer.domElement.addEventListener('click', () => {
-  if (state.playing && !state.dead && !state.won && !document.pointerLockElement) renderer.domElement.requestPointerLock();
+  if (state.playing && !state.dead && !state.won && !document.pointerLockElement) {
+    const p = renderer.domElement.requestPointerLock && renderer.domElement.requestPointerLock();
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  }
 });
+(function offerFullWindow() {
+  const btn = document.getElementById('openTabBtn');
+  if (!btn) return;
+  try {
+    if (window.self !== window.top) {
+      btn.style.display = 'inline-block';
+      btn.href = window.location.href;
+    }
+  } catch (e) {
+    btn.style.display = 'inline-block';
+    btn.href = window.location.href;
+  }
+})();
 window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
 
 // --- TEST / DEBUG HOOK ---
