@@ -9,7 +9,7 @@ let minigunBarrelGroup = null;
 
 // Muzzle flash — created before updateWeaponModel() so it can be tinted per weapon
 const flashGeo = new THREE.SphereGeometry(0.06, 4, 4);
-const flashMat = new THREE.MeshBasicMaterial({ color: 0xccffff });
+const flashMat = new THREE.MeshBasicMaterial({ color: 0xccffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
 const muzzleFlash = new THREE.Mesh(flashGeo, flashMat);
 muzzleFlash.visible = false;
 camera.add(muzzleFlash);

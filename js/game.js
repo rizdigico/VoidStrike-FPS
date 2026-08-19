@@ -169,7 +169,14 @@ function explode(pos, radius, dmg) {
   const light = new THREE.PointLight(0xffaa44, 3, radius * 3); light.position.copy(pos); scene.add(light);
   const sw = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffaa44, transparent: true, opacity: 0.7, wireframe: true }));
   sw.position.copy(pos); scene.add(sw);
-  fx.push({ type: 'explosion', light, sw, t: 0, dur: 0.6, radius });
+  let bill = null;
+  if (typeof SPRITE !== 'undefined' && SPRITE.explode) {
+    bill = new THREE.Sprite(new THREE.SpriteMaterial({ map: SPRITE.explode, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    bill.position.copy(pos);
+    bill.scale.set(2, 2, 1);
+    scene.add(bill);
+  }
+  fx.push({ type: 'explosion', light, sw, bill, t: 0, dur: 0.6, radius });
   for (let i = 0; i < 14; i++) {
     const vel = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.9, Math.random() - 0.5).normalize().multiplyScalar(4 + Math.random() * 8);
     spawnParticle(pos, vel, [0xff8844, 0xffaa44, 0xff5533][i % 3]);
@@ -186,7 +193,12 @@ function updateFx(dt) {
   for (let i = fx.length - 1; i >= 0; i--) {
     const f = fx[i]; f.t += dt; const k = f.t / f.dur;
     f.sw.scale.setScalar(1 + k * f.radius * 2.2); f.sw.material.opacity = 0.7 * (1 - k); f.light.intensity = 3 * (1 - k);
-    if (f.t >= f.dur) { scene.remove(f.light); scene.remove(f.sw); f.sw.geometry.dispose(); f.sw.material.dispose(); fx.splice(i, 1); }
+    if (f.bill) { f.bill.scale.setScalar(1.5 + k * f.radius * 1.6); f.bill.material.opacity = 1 - k; }
+    if (f.t >= f.dur) {
+      scene.remove(f.light); scene.remove(f.sw); f.sw.geometry.dispose(); f.sw.material.dispose();
+      if (f.bill) scene.remove(f.bill);
+      fx.splice(i, 1);
+    }
   }
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i]; p.t += dt; p.vel.y -= 9.8 * dt;

@@ -68,6 +68,9 @@ function el(id) {
         fillText() {}, strokeText() {}, clearRect() {}, fillRect() {},
         beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, arc() {}, fill() {},
         createLinearGradient() { return { addColorStop() {} }; },
+        createRadialGradient() { return { addColorStop() {} }; },
+        fill() {},
+        shadowColor: '', shadowBlur: 0, textBaseline: '',
       };
     },
     requestPointerLock() {},
@@ -201,6 +204,7 @@ function buildContext() {
   THREE.WebGLRenderer = function WebGLRenderer() {
     this.domElement = document.createElement('canvas');
     this.shadowMap = { enabled: false, type: 0 };
+    this.capabilities = { getMaxAnisotropy: () => 4 };
     this.setPixelRatio = () => {};
     this.setSize = () => {};
     this.render = () => {};
@@ -210,7 +214,7 @@ function buildContext() {
   windowObj.THREE = THREE;
 
   const scripts = [
-    'js/audio.js', 'js/weapons.js', 'js/core.js', 'js/maps.js', 'js/pickups.js',
+    'js/audio.js', 'js/weapons.js', 'js/core.js', 'js/assets.js', 'js/maps.js', 'js/pickups.js',
     'js/viewmodel.js', 'js/entities.js', 'js/input.js', 'js/game.js', 'js/ui.js',
     'js/physics.js', 'js/modes.js', 'js/boot.js', 'js/menu.js',
   ];

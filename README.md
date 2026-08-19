@@ -23,9 +23,9 @@ HTTP for pointer-lock/mouselook).
   to 20), Survival (5 waves × 30s, 3 lives, enemies toughen each wave), and
   Timed (most kills in 60s). Each mode has its own objective HUD and a restart
   button.
-- **7 arenas** — Nexus Arena, Warehouse Depot, Crystal Courtyard, Neon Warp,
-  Shattered Towers, Abyss Foundry, and Frost Spire. Pick your battleground
-  from the in-game setup menu.
+- **7 designed arenas** with real albedo textures (concrete, metal, crate, ice,
+  lava, stone, neon grid) — three-lane Nexus dock, warehouse aisles, formal
+  courtyard, H-plan neon streets, four-keep ruins, twin-furnace foundry, frost keep.
 - **14-weapon progression** — knife → pistol → SMG → shotgun → rifle → sniper →
   crossbow → rocket launcher → minigun → plasma rifle → grenade launcher →
   railgun → flamethrower → golden blade. Each kill upgrades you (Classic only);

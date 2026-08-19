@@ -62,9 +62,9 @@ function applyEnemyLook(enemy) {
 function createEnemy(index) {
   const group = new THREE.Group();
 
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2a3150, roughness: 0.6 });
-  const legMat = new THREE.MeshStandardMaterial({ color: 0x1a1e30, roughness: 0.7 });
-  const padMat = new THREE.MeshStandardMaterial({ color: 0x151a2c, roughness: 0.5, metalness: 0.4 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2a3150, roughness: 0.55, metalness: 0.25, map: TEX.armor || null });
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x1a1e30, roughness: 0.7, map: TEX.armor || null });
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x151a2c, roughness: 0.45, metalness: 0.5, map: TEX.metal || null });
   const weaponMat = new THREE.MeshStandardMaterial({ color: 0x3a4156, roughness: 0.35, metalness: 0.7 });
   const headMat = new THREE.MeshStandardMaterial({ color: 0x1c2233, roughness: 0.5, metalness: 0.3 });
   const visorMat = new THREE.MeshStandardMaterial({
@@ -207,26 +207,32 @@ function updateEnemyAI(enemy, dt) {
       break;
     }
   }
-  if (moving) {
-    enemy.animT += dt * 8;
-    const swing = Math.sin(enemy.animT) * 0.5;
-    enemy.lArm.rotation.x = swing * 0.25; enemy.rArm.rotation.x = -swing * 0.25;
-    enemy.lLeg.rotation.x = -swing * 0.8; enemy.rLeg.rotation.x = swing * 0.8;
-  } else {
-    enemy.lArm.rotation.x = 0; enemy.rArm.rotation.x = 0; enemy.lLeg.rotation.x = 0; enemy.rLeg.rotation.x = 0;
-  }
+  enemy.animT += dt * (moving ? 8 : 2);
+  const swing = moving ? Math.sin(enemy.animT) * 0.5 : 0;
+  const breathe = Math.sin(enemy.animT * 0.35) * 0.03;
+  enemy.lArm.rotation.x = swing * 0.25;
+  enemy.rArm.rotation.x = -swing * 0.25;
+  enemy.lLeg.rotation.x = moving ? -swing * 0.8 : 0;
+  enemy.rLeg.rotation.x = moving ? swing * 0.8 : 0;
+  if (enemy.body) enemy.body.scale.y = 1 + breathe;
   const hpFrac = Math.max(0, enemy.health / enemy.maxHealth);
   enemy.hpBar.scale.x = hpFrac;
   enemySeparation(enemy);
 }
 function moveEnemy(enemy, direction, speed, dt) {
-  const newPos = enemy.group.position.clone();
-  newPos.x += direction.x * speed * dt; newPos.z += direction.z * speed * dt;
-  newPos.x = Math.max(-95, Math.min(95, newPos.x)); newPos.z = Math.max(-95, Math.min(95, newPos.z));
-  const enemyBox = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(newPos.x, 1, newPos.z), new THREE.Vector3(1, 2, 1));
-  let blocked = false;
-  for (const c of collidables) if (enemyBox.intersectsBox(c.box)) { blocked = true; break; }
-  if (!blocked) { enemy.group.position.x = newPos.x; enemy.group.position.z = newPos.z; }
+  if (speed <= 0) return;
+  const tryMove = (dirX, dirZ, spd) => {
+    const newPos = enemy.group.position.clone();
+    newPos.x += dirX * spd * dt; newPos.z += dirZ * spd * dt;
+    newPos.x = Math.max(-95, Math.min(95, newPos.x)); newPos.z = Math.max(-95, Math.min(95, newPos.z));
+    const enemyBox = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(newPos.x, 1, newPos.z), new THREE.Vector3(1, 2, 1));
+    for (const c of collidables) if (enemyBox.intersectsBox(c.box)) return false;
+    enemy.group.position.x = newPos.x; enemy.group.position.z = newPos.z;
+    return true;
+  };
+  if (tryMove(direction.x, direction.z, speed)) return;
+  if (tryMove(-direction.z, direction.x, speed * 0.85)) return;
+  tryMove(direction.z, -direction.x, speed * 0.85);
 }
 function enemySeparation(enemy) {
   const p = enemy.group.position;
