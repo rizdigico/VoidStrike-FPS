@@ -128,6 +128,7 @@ function startTimedCountdown() {
     if (state.mode !== 'timed' || !state.playing || state.won || state.dead) return;
     modeState.timeLeft--;
     getTimerBadge().textContent = 'TIME ' + modeState.timeLeft;
+    if (typeof updateHUD === 'function') updateHUD();
     if (modeState.timeLeft <= 0) {
       stopModeTimer();
       gameWin();
@@ -225,6 +226,13 @@ const Modes = {
       lives: modeState.lives,
       timeLeft: modeState.timeLeft,
     };
+  },
+
+  getObjective() {
+    if (state.mode === 'deathmatch') return 'FIRST TO 20  ·  ' + modeState.score + '/20';
+    if (state.mode === 'survival') return 'WAVE ' + modeState.wave + '/5  ·  ' + modeState.lives + ' LIVES  ·  ' + state.kills + ' KILLS';
+    if (state.mode === 'timed') return state.kills + ' KILLS  ·  ' + modeState.timeLeft + 's LEFT';
+    return '';
   },
 };
 

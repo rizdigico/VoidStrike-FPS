@@ -3,7 +3,7 @@ const state = {
   mode: 'classic',
   mapIndex: 0,
   difficulty: 'normal',
-  settings: { sensitivity: 1, volume: 0.7 },
+  settings: { sensitivity: 1, volume: 0.7, crosshair: 'cross', fov: 75, flashlight: true },
   playing: false,
   paused: false,
   dead: false,
@@ -33,6 +33,22 @@ const state = {
   damageTimer: 0,
   hitMarkerTimer: 0,
   shakeMag: 0,
+  bloom: 0,
+  ads: false,
+  sliding: false,
+  slideTimer: 0,
+  killStreak: 0,
+  lastKillTime: 0,
+  bestStreak: 0,
+  grenades: 2,
+  lastGrenadeTime: 0,
+  lastBashTime: 0,
+  damageBoost: 0,
+  speedBoost: 0,
+  spawnProtect: 0,
+  scoreboard: false,
+  inspecting: false,
+  wasAirborne: false,
 };
 
 // Initialize ammo
@@ -133,4 +149,69 @@ function applyAtmosphere(map) {
     pl.intensity = intensities[i];
     pl.position.set(spread[i][0], spread[i][1], spread[i][2]);
   }
+
+  if (window._dustPoints && window._dustPoints.material) {
+    window._dustPoints.material.color.setHex(map.accent);
+  }
 }
+
+// --- SETTINGS PERSISTENCE ---
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem('voidstrike-settings');
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (typeof s.sensitivity === 'number') state.settings.sensitivity = s.sensitivity;
+    if (typeof s.volume === 'number') state.settings.volume = s.volume;
+    if (typeof s.crosshair === 'string') state.settings.crosshair = s.crosshair;
+    if (typeof s.fov === 'number') state.settings.fov = Math.max(60, Math.min(110, s.fov));
+    if (typeof s.flashlight === 'boolean') state.settings.flashlight = s.flashlight;
+  } catch (e) { /* ignore quota / parse */ }
+}
+function saveSettings() {
+  try { localStorage.setItem('voidstrike-settings', JSON.stringify(state.settings)); } catch (e) { /* ignore */ }
+}
+function loadScores() {
+  try { return JSON.parse(localStorage.getItem('voidstrike-scores') || '{}'); } catch (e) { return {}; }
+}
+function saveHighScore(mode, kills) {
+  try {
+    const s = loadScores();
+    if (!s[mode] || kills > s[mode]) {
+      s[mode] = kills;
+      localStorage.setItem('voidstrike-scores', JSON.stringify(s));
+      return true;
+    }
+  } catch (e) { /* ignore */ }
+  return false;
+}
+loadSettings();
+if (typeof state.settings.fov === 'number') camera.fov = state.settings.fov;
+
+// --- STARFIELD + DUST (persist across map rebuilds) ---
+(function buildAtmosphereFX() {
+  const starPos = [];
+  for (let i = 0; i < 900; i++) {
+    const th = Math.random() * Math.PI * 2;
+    const ph = Math.acos(2 * Math.random() - 1);
+    const r = 170 + Math.random() * 20;
+    starPos.push(r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.65, r * Math.sin(ph) * Math.sin(th));
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xccf6ff, size: 0.55, transparent: true, opacity: 0.85 }));
+  scene.add(stars);
+
+  const dustPos = [];
+  for (let i = 0; i < 140; i++) dustPos.push(Math.random() * 170 - 85, 0.4 + Math.random() * 10, Math.random() * 170 - 85);
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.Float32BufferAttribute(dustPos, 3));
+  const dustPoints = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0x88c8ff, size: 0.09, transparent: true, opacity: 0.32 }));
+  scene.add(dustPoints);
+  window._dustPoints = dustPoints;
+  (function tickDust() {
+    requestAnimationFrame(tickDust);
+    dustPoints.rotation.y += 0.00018;
+    stars.rotation.y += 0.00004;
+  })();
+})();

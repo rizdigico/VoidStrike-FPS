@@ -9,7 +9,7 @@ let minigunBarrelGroup = null;
 
 // Muzzle flash — created before updateWeaponModel() so it can be tinted per weapon
 const flashGeo = new THREE.SphereGeometry(0.06, 4, 4);
-const flashMat = new THREE.MeshBasicMaterial({ color: 0xccffff });
+const flashMat = new THREE.MeshBasicMaterial({ color: 0xccffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
 const muzzleFlash = new THREE.Mesh(flashGeo, flashMat);
 muzzleFlash.visible = false;
 camera.add(muzzleFlash);
@@ -175,6 +175,45 @@ function createWeaponModel(weaponIndex) {
     grip.position.set(0, -0.09, -0.15); group.add(grip);
     const sight = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.06, 0.03), new THREE.MeshStandardMaterial({ color: 0x222222 }));
     sight.position.set(0, 0.06, 0.1); group.add(sight);
+  } else if (w.name === 'RAILGUN') {
+    const rail = new THREE.Mesh(
+      new THREE.BoxGeometry(0.045, 0.045, 0.95),
+      new THREE.MeshStandardMaterial({ color: 0x1a2433, metalness: 0.8, roughness: 0.25 })
+    );
+    rail.position.z = -0.48; group.add(rail);
+    const coil = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.04, 0.7, 10),
+      new THREE.MeshStandardMaterial({ color: 0x66aaff, emissive: 0x2266aa, emissiveIntensity: 1.1, metalness: 0.6, roughness: 0.3 })
+    );
+    coil.rotation.x = Math.PI / 2; coil.position.z = -0.45; group.add(coil);
+    const glow = new THREE.PointLight(0x66aaff, 0.7, 3);
+    glow.position.z = -0.7; group.add(glow);
+    const stock = new THREE.Mesh(
+      new THREE.BoxGeometry(0.04, 0.06, 0.18),
+      new THREE.MeshStandardMaterial({ color: 0x1a2433, metalness: 0.6, roughness: 0.4 })
+    );
+    stock.position.set(0, -0.02, 0.16); group.add(stock);
+  } else if (w.name === 'FLAMETHROWER') {
+    const tank = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.07, 0.07, 0.28, 10),
+      new THREE.MeshStandardMaterial({ color: 0x444444, metalness: 0.7, roughness: 0.35 })
+    );
+    tank.position.set(0, -0.02, -0.05); group.add(tank);
+    const nozzle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.05, 0.45, 8),
+      new THREE.MeshStandardMaterial({ color: w.color, metalness: 0.4, roughness: 0.45 })
+    );
+    nozzle.rotation.x = Math.PI / 2; nozzle.position.z = -0.4; group.add(nozzle);
+    const pilot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.03, 6, 6),
+      new THREE.MeshStandardMaterial({ color: 0xffaa33, emissive: 0xff6622, emissiveIntensity: 1.4 })
+    );
+    pilot.position.z = -0.64; group.add(pilot);
+    const grip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.05, 0.13, 0.06),
+      new THREE.MeshStandardMaterial({ color: 0x2a2a2a })
+    );
+    grip.position.set(0, -0.1, 0.08); grip.rotation.x = -0.2; group.add(grip);
   } else { // PISTOL
     const body = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.06, 0.2), new THREE.MeshStandardMaterial({ color: w.color, metalness: 0.6 }));
     body.position.z = -0.1; group.add(body);
@@ -197,10 +236,69 @@ function updateWeaponModel() {
 }
 updateWeaponModel();
 
-// Slow spin for the minigun barrel ring while the minigun is equipped
+// Shoulder-mounted flashlight (intensity driven by map darkness + setting).
+const flashlight = new THREE.SpotLight(0xcce8ff, 0.0, 48, 0.42, 0.5, 1);
+flashlight.position.set(0.15, -0.05, 0.1);
+const flashlightTarget = new THREE.Object3D();
+flashlightTarget.position.set(0, 0, -1);
+camera.add(flashlight);
+camera.add(flashlightTarget);
+flashlight.target = flashlightTarget;
+
+let _adsAmount = 0;
+function updateViewmodel(dt) {
+  const w = WEAPONS[state.currentWeapon];
+  const wantAds = !!(state.ads && !state.sliding && !w.melee);
+  _adsAmount += ((wantAds ? 1 : 0) - _adsAmount) * Math.min(1, (dt || 0.016) * 10);
+
+  if (currentWeaponModel) {
+    const hipX = 0.25, hipY = -0.25, hipZ = -0.5;
+    const adsX = 0.0, adsY = -0.16, adsZ = -0.38;
+    currentWeaponModel.position.x = hipX + (adsX - hipX) * _adsAmount;
+    currentWeaponModel.position.z = hipZ + (adsZ - hipZ) * _adsAmount;
+    const moving = (keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD']) && camera.position.y <= EYE_HEIGHT + 0.01;
+    const bobAmt = (moving ? 0.006 : 0.0015) * (1 - _adsAmount * 0.85);
+    const bobSpd = moving ? 8 : 2;
+    currentWeaponModel.position.y = (hipY + (adsY - hipY) * _adsAmount) + Math.sin(performance.now() / 1000 * bobSpd) * bobAmt;
+    if (state.reloading) {
+      currentWeaponModel.rotation.x = -0.55;
+      currentWeaponModel.rotation.z = 0.25;
+    } else if (state.inspecting) {
+      currentWeaponModel.rotation.y = Math.sin(performance.now() / 400) * 0.8;
+      currentWeaponModel.rotation.x = 0.25;
+    } else {
+      currentWeaponModel.rotation.y = 0;
+      currentWeaponModel.rotation.z = 0;
+    }
+  }
+
+  if (minigunBarrelGroup && currentWeaponModel && minigunBarrelGroup.parent === currentWeaponModel) {
+    const spinning = mouseDown && !state.reloading && w.name === 'MINIGUN';
+    minigunBarrelGroup.rotation.z += spinning ? 0.48 : 0.02;
+  }
+
+  const dark = (typeof getCurrentMap === 'function' && getCurrentMap() && getCurrentMap().fogDensity > 0.008) ? 1.15 : 0.28;
+  flashlight.intensity = (state.settings.flashlight !== false && state.playing && !state.dead) ? dark : 0;
+
+  const baseFov = (state.settings && state.settings.fov) || 75;
+  let targetFov = baseFov;
+  if (wantAds) targetFov = (w.name === 'SNIPER' || w.name === 'RAILGUN') ? 28 : Math.max(48, baseFov - 22);
+  else if (state.sprinting && !state.ads) targetFov = baseFov + 6;
+  camera.fov += (targetFov - camera.fov) * Math.min(1, (dt || 0.016) * 9);
+  camera.updateProjectionMatrix();
+
+  const scope = document.getElementById('scopeOverlay');
+  if (scope) {
+    const show = wantAds && _adsAmount > 0.65 && (w.name === 'SNIPER' || w.name === 'RAILGUN');
+    scope.classList.toggle('on', show);
+  }
+}
+
 (function animateMinigun() {
   requestAnimationFrame(animateMinigun);
-  if (minigunBarrelGroup && minigunBarrelGroup.parent === currentWeaponModel) {
-    minigunBarrelGroup.rotation.z += 0.05;
+  if (!state.playing || state.paused) {
+    if (minigunBarrelGroup && currentWeaponModel && minigunBarrelGroup.parent === currentWeaponModel) {
+      minigunBarrelGroup.rotation.z += 0.02;
+    }
   }
 })();

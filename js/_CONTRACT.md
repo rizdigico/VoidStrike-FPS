@@ -16,7 +16,7 @@ read this file **first**, then read the files you own, before editing anything.
 
 ## Script loading & conventions
 `index.html` loads classic scripts in this order (all in `js/`):
-`audio, weapons, core, maps, viewmodel, entities, input, game, ui, boot`.
+`audio, weapons, core, maps, pickups, viewmodel, entities, input, game, ui, physics, modes, boot, menu`.
 
 Rules for every file:
 - First line must be `'use strict';`
