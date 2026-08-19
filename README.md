@@ -23,12 +23,13 @@ HTTP for pointer-lock/mouselook).
   to 20), Survival (5 waves × 30s, 3 lives, enemies toughen each wave), and
   Timed (most kills in 60s). Each mode has its own objective HUD and a restart
   button.
-- **5 arenas** — Nexus Arena, Warehouse Depot, Crystal Courtyard, Neon Warp, and
-  Shattered Towers. Pick your battleground from the in-game setup menu.
-- **12-weapon progression** — knife → pistol → SMG → shotgun → rifle → sniper →
+- **7 arenas** — Nexus Arena, Warehouse Depot, Crystal Courtyard, Neon Warp,
+  Shattered Towers, Abyss Foundry, and Frost Spire. Pick your battleground
+  from the in-game setup menu.
+- **14-weapon progression** — knife → pistol → SMG → shotgun → rifle → sniper →
   crossbow → rocket launcher → minigun → plasma rifle → grenade launcher →
-  golden blade. Each kill upgrades you (Classic only); every mode can also
-  unlock the full arsenal.
+  railgun → flamethrower → golden blade. Each kill upgrades you (Classic only);
+  every mode can also unlock the full arsenal.
 - **HITSCAN + projectile combat** — accurate hitscan weapons with bloom, plus
   physics-driven crossbow bolts, rockets, plasma bolts and grenades that arc,
   collide, and detonate with area splash.
@@ -38,8 +39,14 @@ HTTP for pointer-lock/mouselook).
 - **3 difficulty levels** — Easy / Normal / Hard scale enemy health and fire
   rate.
 - **Headshots** (2.5× damage) with floating damage numbers and hit markers.
-- **Full FPS movement** — sprint, crouch, jump, slide-bob, view-model sway,
-  procedural muzzle flash and screen shake.
+- **Full FPS movement** — sprint, crouch, jump, **slide** (sprint+crouch),
+  ADS (right-click), view-model sway, sniper/rail scope, procedural muzzle
+  flash and screen shake.
+- **World pickups** — health orbs, ammo crates, damage boosts and speed boosts
+  respawn around every arena.
+- **Utility combat** — throwable grenades (G, 2 per life) and a melee bash (F).
+- **Killstreaks & juice** — double/triple/mega banners, damage-direction ticks,
+  reload bar, compass, Tab scoreboard, persistent high scores.
 - **Procedural audio** — every gunshot, hit, explosion, reload and voice cue is
   generated at runtime with the Web Audio API. No asset files needed.
 - **Complete HUD** — health, ammo/magazine, kill feed, weapon wheel, objective
@@ -54,10 +61,15 @@ HTTP for pointer-lock/mouselook).
 | **Mouse** | Aim / look |
 | **Left Click** | Shoot (hold for automatic weapons) |
 | **R** | Reload (manual; auto-reloads when the mag is empty) |
+| **Right Click** | Aim down sights (tighter spread, FOV zoom, sniper scope) |
 | **Space** | Jump |
 | **Shift** | Sprint (faster on light weapons) |
-| **Ctrl** | Crouch (lower eye height, smaller target) |
-| **1 – 9** | Select a weapon (only unlocked ones) |
+| **Ctrl** | Crouch. Sprint + crouch while moving = **slide** |
+| **G** | Throw a grenade (2 per life) |
+| **F** | Melee bash |
+| **Tab** | Scoreboard |
+| **L** | Toggle flashlight |
+| **1 – 0 / - = [ ]** | Select a weapon (only unlocked ones) |
 | **Scroll Wheel** | Cycle through unlocked weapons |
 | **Esc** | Pause / resume |
 | **Enter the Void / PLAY** | Lock pointer & start |
@@ -90,7 +102,9 @@ the blocker at any time.
 | 9 | **Minigun** | Auto hitscan | 100-round mag, 15 dmg/shot, bloom (100+300) |
 | 10 | **Plasma Rifle** | Projectile | 60 dmg, 3.5m splash, energy bolt (12+60) |
 | 11 | **Grenade Launcher** | Projectile | 90 dmg, 8m splash, arcing (4+16) |
-| 12 | **Golden Blade** | Melee | Infinite ammo. Finish the game with it |
+| 12 | **Railgun** | Hitscan | 125 dmg, pinpoint beam, ADS scope (3+12) |
+| 13 | **Flamethrower** | Auto hitscan | Short-range fire stream (80+160) |
+| 14 | **Golden Blade** | Melee | Infinite ammo. Finish the game with it |
 
 Headshots deal **2.5× damage** and light up the screen with a red hit marker.
 
@@ -102,6 +116,8 @@ Headshots deal **2.5× damage** and light up the screen with a red hit marker.
 3. **Crystal Courtyard** — reflective open plaza with sightlines for snipers.
 4. **Neon Warp** — dark, neon-lit corridors and moving cover.
 5. **Shattered Towers** — multi-level ruins with vertical play.
+6. **Abyss Foundry** — sunken forge with lava channels and iron catwalks.
+7. **Frost Spire** — frozen pillars and long sightlines for snipers.
 
 ## Architecture
 
@@ -155,6 +171,7 @@ test that proves bots can't shoot through the Nexus tower**, and the
 npm install                 # playwright + http-server (dev only)
 npx playwright install chromium
 npm test                    # runs the E2E suite against http://localhost:8097
+npm run test:battle         # headless runtime battle-test (no browser download)
 ```
 
 > These are *dev-only* dependencies — the game itself has **zero** runtime

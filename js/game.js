@@ -37,20 +37,23 @@ function fireWeapon() {
   }
   if (w.magSize !== Infinity) state.ammo[state.currentWeapon]--;
   if (w.type === 'projectile') {
-    audio.play(w.name === 'ROCKET LAUNCHER' ? 'rocket' : 'crossbow', 0.35);
+    const projSound = w.name === 'ROCKET LAUNCHER' ? 'rocket' : w.name === 'PLASMA RIFLE' ? 'plasma' : w.name === 'GRENADE LAUNCHER' ? 'grenade' : 'crossbow';
+    audio.play(projSound, 0.35);
     flashMuzzle(); spawnProjectile(w);
   } else {
-    audio.play(w.name === 'SHOTGUN' ? 'shotgun' : w.name === 'SNIPER' ? 'sniper' : 'shoot', 0.3);
+    const shotSound = w.name === 'SHOTGUN' ? 'shotgun' : w.name === 'SNIPER' ? 'sniper' : w.name === 'MINIGUN' ? 'minigun' : w.name === 'RAILGUN' ? 'rail' : w.name === 'FLAMETHROWER' ? 'flame' : 'shoot';
+    audio.play(shotSound, 0.3);
     flashMuzzle();
+    const adsSpread = state.ads ? 0.32 : 1;
     for (let p = 0; p < w.pellets; p++) {
       const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
       if (typeof applySpread === 'function') {
-        const jitter = applySpread(w.spread, state.bloom);
+        const jitter = applySpread(w.spread * adsSpread, state.bloom);
         direction.x += jitter.x;
         direction.z += jitter.z;
       } else {
-        direction.x += (Math.random() - 0.5) * w.spread;
-        direction.y += (Math.random() - 0.5) * w.spread;
+        direction.x += (Math.random() - 0.5) * w.spread * adsSpread;
+        direction.y += (Math.random() - 0.5) * w.spread * adsSpread;
       }
       direction.normalize();
       hitscanShot(direction, w);
@@ -80,9 +83,11 @@ function hitscanShot(direction, w) {
     let victim = null;
     for (const rec of enemyHitMap) if (rec.mesh === hit.object) { victim = rec.enemy; break; }
     if (victim) { const isHeadshot = hit.object === victim.head; hitEnemy(victim, isHeadshot ? w.damage * 2.5 : w.damage, isHeadshot); createImpactSpark(hit.point, 0x00e5ff); }
-    else createImpactSpark(hit.point, 0x999999);
+    else { createImpactSpark(hit.point, 0x999999); if (typeof addDecal === 'function') addDecal(hit.point); }
   }
-  createTracer(origin, direction, w.range, w.name === 'SHOTGUN' ? 0.3 : 0.5);
+  const tracerColor = w.name === 'RAILGUN' ? 0x66aaff : w.name === 'FLAMETHROWER' ? 0xff6622 : w.name === 'SHOTGUN' ? 0xffaa66 : 0x00e5ff;
+  const tracerOp = w.name === 'FLAMETHROWER' ? 0.22 : w.name === 'RAILGUN' ? 0.85 : w.name === 'SHOTGUN' ? 0.3 : 0.5;
+  if (w.name !== 'FLAMETHROWER' || Math.random() < 0.35) createTracer(origin, direction, w.range, tracerOp, tracerColor);
 }
 
 // --- PROJECTILES (crossbow bolts + rockets) ---
@@ -92,16 +97,25 @@ function spawnProjectile(w) {
   const start = camera.position.clone().add(dir.clone().multiplyScalar(0.6));
   start.y -= 0.15;
   const isRocket = w.name === 'ROCKET LAUNCHER';
+  const isPlasma = w.name === 'PLASMA RIFLE';
+  const isNade = w.name === 'GRENADE LAUNCHER';
   const projColor = isRocket ? 0xcc5533 : (w.color || 0xbbbbbb);
-  const geo = isRocket ? new THREE.CylinderGeometry(0.06, 0.06, 0.35, 8) : new THREE.CylinderGeometry(0.025, 0.025, 0.32, 6);
-  const mat = new THREE.MeshStandardMaterial({ color: projColor, metalness: isRocket ? 0.7 : 0.4, roughness: 0.3 });
+  const geo = isRocket ? new THREE.CylinderGeometry(0.06, 0.06, 0.35, 8)
+    : isPlasma ? new THREE.SphereGeometry(0.12, 8, 8)
+    : isNade ? new THREE.SphereGeometry(0.1, 6, 6)
+    : new THREE.CylinderGeometry(0.025, 0.025, 0.32, 6);
+  const mat = new THREE.MeshStandardMaterial({
+    color: projColor, metalness: isRocket ? 0.7 : 0.4, roughness: 0.3,
+    emissive: (isPlasma || isRocket) ? projColor : 0x000000,
+    emissiveIntensity: isPlasma ? 0.9 : isRocket ? 0.35 : 0,
+  });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.copy(start); mesh.quaternion.copy(camera.quaternion);
   scene.add(mesh);
   let light = null;
-  if (w.splash) { light = new THREE.PointLight(w.color || 0xff8833, 1.2, 6); light.position.copy(start); scene.add(light); }
-  projectiles.push({ mesh, light, vel: dir.clone().multiplyScalar(w.speed), damage: w.damage, splash: !!w.splash, radius: w.splashRadius || 0, range: w.range, traveled: 0, age: 0, isRocket, startPos: start.clone(), gravity: w.name === 'GRENADE LAUNCHER' ? 12 : 0 });
-  createTracer(start, dir, 10, 0.6);
+  if (w.splash || isPlasma) { light = new THREE.PointLight(w.color || 0xff8833, 1.2, 6); light.position.copy(start); scene.add(light); }
+  projectiles.push({ mesh, light, vel: dir.clone().multiplyScalar(w.speed), damage: w.damage, splash: !!w.splash, radius: w.splashRadius || 0, range: w.range, traveled: 0, age: 0, isRocket, startPos: start.clone(), gravity: isNade ? 12 : 0 });
+  createTracer(start, dir, 10, 0.6, projColor);
 }
 function updateProjectiles(dt) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
@@ -190,6 +204,7 @@ function createImpactSpark(pos, color) {
 }
 function shake(mag) { state.shakeMag = Math.min(1.2, Math.max(state.shakeMag, mag)); }
 function hitEnemy(enemy, damage, headshot) {
+  if (state.damageBoost > 0) damage *= 1.6;
   enemy.health -= damage;
   audio.play('hit', 0.3);
   const ch = document.getElementById('crosshair'); ch.classList.add('hit');
@@ -208,6 +223,7 @@ function hitEnemy(enemy, damage, headshot) {
 function killEnemy(enemy, headshot) {
   enemy.dead = true; enemy.health = 0; enemy.respawnTimer = 3 + Math.random() * 2;
   state.kills++; state.killsWithWeapon++;
+  registerKillStreak();
   audio.play('kill', 0.4);
   enemy.group.rotation.x = Math.PI / 2; enemy.group.position.y = 0.3;
   const weaponName = WEAPONS[state.currentWeapon].name;
@@ -226,9 +242,23 @@ function killEnemy(enemy, headshot) {
 }
 
 
+function registerKillStreak() {
+  const now = performance.now() / 1000;
+  if (now - (state.lastKillTime || 0) < 3.2) state.killStreak = (state.killStreak || 0) + 1;
+  else state.killStreak = 1;
+  state.lastKillTime = now;
+  if (state.killStreak > (state.bestStreak || 0)) state.bestStreak = state.killStreak;
+  if (state.killStreak >= 2) {
+    audio.play('streak', 0.4);
+    if (typeof showStreak === 'function') showStreak(state.killStreak);
+  }
+}
+
 function hurtPlayer(damage, source) {
   if (state.dead || !state.playing) return;
+  if (state.spawnProtect > 0) return;
   state.health -= damage;
+  if (typeof showDamageDir === 'function') showDamageDir(source);
   audio.play('hurt', 0.3);
   const overlay = document.getElementById('damageOverlay'); overlay.style.opacity = '0.6';
   state.damageTimer = 0.3; shake(0.2);
@@ -239,12 +269,25 @@ function playerDeath(killedBy) {
   state.dead = true; state.deaths++;
   document.getElementById('deathScreen').style.display = 'flex';
   document.getElementById('deathInfo').textContent = `Killed by ${killedBy}`;
+  const tip = document.getElementById('deathTip');
+  if (tip) {
+    const tips = [
+      'Tip: ADS with right-click to tighten your spread.',
+      'Tip: Sprint + crouch to slide around corners.',
+      'Tip: Grab the red orb for a damage boost.',
+      'Tip: G throws a grenade — you carry two per life.',
+      'Tip: F bashes nearby bots without spending ammo.',
+      'Tip: Headshots deal 2.5× damage. Aim high.',
+    ];
+    tip.textContent = tips[Math.floor(Math.random() * tips.length)];
+  }
   document.exitPointerLock();
   audio.play('hurt', 0.5);
   if (window.Modes && Modes.onPlayerDeath) Modes.onPlayerDeath(killedBy);
 }
 function respawnPlayer() {
   state.dead = false; state.health = 100; state.reloading = false;
+  state.grenades = 2; state.spawnProtect = 1.2; state.ads = false; state.sliding = false;
   const w = WEAPONS[state.currentWeapon];
   state.ammo[state.currentWeapon] = w.magSize === Infinity ? Infinity : w.magSize;
   state.reserveAmmo[state.currentWeapon] = w.reserve === Infinity ? Infinity : w.reserve;
@@ -268,6 +311,7 @@ function pickSafeSpawn() {
 }
 function gameWin() {
   state.won = true; state.playing = false;
+  if (typeof saveHighScore === 'function') saveHighScore(state.mode, state.kills);
   document.getElementById('victoryScreen').style.display = 'flex';
   document.getElementById('finalKills').textContent = state.kills;
   document.getElementById('gameStats').textContent = `Deaths: ${state.deaths}  |  K/D: ${(state.kills / Math.max(1, state.deaths)).toFixed(2)}  |  Weapon: GOLDEN BLADE`;
@@ -277,10 +321,8 @@ function gameWin() {
 // --- PLAYER MOVEMENT ---
 function updatePlayer(dt) {
   if (state.dead || !state.playing || state.paused) return;
-  state.crouching = keys['ControlLeft'] || keys['ControlRight'];
   const w = WEAPONS[state.currentWeapon];
-  const baseSpeed = (state.sprinting ? 10 : 6) * w.moveSpeed;
-  const speed = state.crouching ? baseSpeed * 0.5 : baseSpeed;
+  const wantCrouch = keys['ControlLeft'] || keys['ControlRight'];
   const forward = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
   const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
   const moveDir = new THREE.Vector3();
@@ -288,10 +330,34 @@ function updatePlayer(dt) {
   if (keys['KeyS'] || keys['ArrowDown']) moveDir.sub(forward);
   if (keys['KeyA'] || keys['ArrowLeft']) moveDir.sub(right);
   if (keys['KeyD'] || keys['ArrowRight']) moveDir.add(right);
-  state.sprinting = (keys['ShiftLeft'] || keys['ShiftRight']) && !state.crouching;
   if (moveDir.length() > 0) moveDir.normalize();
+  const wantSprint = (keys['ShiftLeft'] || keys['ShiftRight']) && !state.ads;
+  if (!state.sliding && wantCrouch && wantSprint && moveDir.length() > 0 && state.canJump) {
+    state.sliding = true;
+    state.slideTimer = 0.55;
+    state._slideDir = moveDir.clone();
+    audio.play('slide', 0.25);
+  }
+  state.sprinting = wantSprint && !wantCrouch && !state.sliding;
+  if (state.sliding) {
+    state.slideTimer -= dt;
+    if (state.slideTimer <= 0 || !wantCrouch) state.sliding = false;
+  }
+  state.crouching = wantCrouch || state.sliding;
+  state.ads = !!(mouseRight && !state.sliding && !state.dead);
+  let baseSpeed = (state.sprinting ? 10 : 6) * w.moveSpeed;
+  if (state.speedBoost > 0) baseSpeed *= 1.35;
+  if (state.ads) baseSpeed *= 0.72;
+  let speed = state.crouching ? baseSpeed * 0.5 : baseSpeed;
+  if (state.sliding) speed = 13.5 * w.moveSpeed;
+  const wish = state.sliding && state._slideDir ? state._slideDir : moveDir;
+  const accel = state.canJump ? 12 : 4;
+  const targetX = wish.x * speed;
+  const targetZ = wish.z * speed;
+  state.velocity.x += (targetX - state.velocity.x) * Math.min(1, dt * accel);
+  state.velocity.z += (targetZ - state.velocity.z) * Math.min(1, dt * accel);
   const newPos = camera.position.clone();
-  newPos.x += moveDir.x * speed * dt; newPos.z += moveDir.z * speed * dt;
+  newPos.x += state.velocity.x * dt; newPos.z += state.velocity.z * dt;
   newPos.x = Math.max(-95, Math.min(95, newPos.x)); newPos.z = Math.max(-95, Math.min(95, newPos.z));
   const playerBox = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(newPos.x, newPos.y - 0.9, newPos.z), new THREE.Vector3(0.8, 1.8, 0.8));
   let blocked = false;
@@ -321,11 +387,16 @@ function updatePlayer(dt) {
     camera.position.x = Math.max(-95, Math.min(95, camera.position.x + sepDx * push));
     camera.position.z = Math.max(-95, Math.min(95, camera.position.z + sepDz * push));
   }
+  const wasAir = !state.canJump;
+  const fallSpeed = state.velocity.y;
   if (keys['Space'] && state.canJump) { state.velocity.y = 7; state.canJump = false; audio.play('jump', 0.2); }
   state.velocity.y -= 20 * dt;
   camera.position.y += state.velocity.y * dt;
   const targetEye = state.crouching ? CROUCH_HEIGHT : EYE_HEIGHT;
-  if (camera.position.y <= targetEye) { camera.position.y = targetEye; state.velocity.y = 0; state.canJump = true; }
+  if (camera.position.y <= targetEye) {
+    camera.position.y = targetEye; state.velocity.y = 0; state.canJump = true;
+    if (wasAir && fallSpeed < -5) { audio.play('land', 0.22); shake(0.08); }
+  }
   camera.rotation.set(0, 0, 0);
   camera.rotateY(state.yaw); camera.rotateX(state.pitch);
   if (state.shakeMag > 0.001) {
@@ -337,7 +408,63 @@ function updatePlayer(dt) {
     state.stepTimer += dt * (state.sprinting ? 1.5 : 1) * (state.crouching ? 0.5 : 1);
     if (state.stepTimer > 1.8) { state.stepTimer = 0; audio.play('step', 0.1); }
   }
+  if (state.damageBoost > 0) state.damageBoost = Math.max(0, state.damageBoost - dt);
+  if (state.speedBoost > 0) state.speedBoost = Math.max(0, state.speedBoost - dt);
+  if (state.spawnProtect > 0) state.spawnProtect = Math.max(0, state.spawnProtect - dt);
   if (mouseDown && w.auto && state.playing && !state.dead && !state.paused) fireWeapon();
+}
+
+function throwGrenade() {
+  if (!state.playing || state.dead || state.paused || state.won) return;
+  const now = performance.now() / 1000;
+  if ((state.grenades || 0) <= 0) { audio.play('empty', 0.2); return; }
+  if (now - (state.lastGrenadeTime || 0) < 0.9) return;
+  state.lastGrenadeTime = now;
+  state.grenades--;
+  const fake = { name: 'GRENADE LAUNCHER', type: 'projectile', damage: 80, speed: 28, range: 140, splash: true, splashRadius: 6.5, color: 0x66cc33 };
+  audio.play('grenade', 0.35);
+  spawnProjectile(fake);
+  if (typeof updateHUD === 'function') updateHUD();
+}
+
+function meleeBash() {
+  if (!state.playing || state.dead || state.paused || state.won) return;
+  const now = performance.now() / 1000;
+  if (now - (state.lastBashTime || 0) < 0.7) return;
+  state.lastBashTime = now;
+  audio.play('bash', 0.35);
+  const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+  enemies.forEach((e) => {
+    if (e.dead) return;
+    const dist = camera.position.distanceTo(e.group.position);
+    if (dist < 2.4) {
+      const dirToEnemy = e.group.position.clone().sub(camera.position).normalize();
+      if (forward.dot(dirToEnemy) > 0.35) hitEnemy(e, 42, false);
+    }
+  });
+  if (currentWeaponModel) {
+    const orig = currentWeaponModel.rotation.z;
+    currentWeaponModel.rotation.z = 0.7;
+    setTimeout(() => { if (currentWeaponModel) currentWeaponModel.rotation.z = orig; }, 140);
+  }
+}
+
+const decals = [];
+function addDecal(pos) {
+  if (decals.length > 36) {
+    const old = decals.shift();
+    scene.remove(old.mesh);
+    old.mesh.geometry.dispose();
+    old.mesh.material.dispose();
+  }
+  const mesh = new THREE.Mesh(
+    new THREE.CircleGeometry(0.09, 6),
+    new THREE.MeshBasicMaterial({ color: 0x222222, transparent: true, opacity: 0.7, depthWrite: false })
+  );
+  mesh.position.copy(pos);
+  mesh.lookAt(camera.position);
+  scene.add(mesh);
+  decals.push({ mesh, t: 0 });
 }
 
 
@@ -352,9 +479,18 @@ function gameLoop(time) {
   if (!state.playing || state.paused) { renderer.render(scene, camera); return; }
   updatePlayer(dt);
   if (typeof decayBloom === 'function') decayBloom(state, dt);
+  if (typeof updatePickups === 'function') updatePickups(dt);
+  if (typeof updateViewmodel === 'function') updateViewmodel(dt);
+  if (typeof updateReloadBar === 'function') updateReloadBar();
+  if (typeof updateCompass === 'function') updateCompass();
+  if (typeof updateScoreboard === 'function') updateScoreboard();
+  if (typeof updateBoostHud === 'function') updateBoostHud();
   enemies.forEach(e => updateEnemyAI(e, dt));
   updateProjectiles(dt);
   updateFx(dt);
+  if (state.health <= 25 && state.playing && !state.dead && Math.floor(time / 700) !== Math.floor((time - dt * 1000) / 700)) {
+    audio.play('heartbeat', 0.2);
+  }
   if (state.reloading) {
     const w = WEAPONS[state.currentWeapon];
     if (performance.now() / 1000 - state.reloadStart >= w.reloadTime) finishReload();
@@ -366,11 +502,6 @@ function gameLoop(time) {
     if (state.hitMarkerTimer <= 0) { document.getElementById('crosshair').classList.remove('hit'); document.getElementById('hitMarker').style.opacity = '0'; }
   }
   drawMinimap();
-  if (currentWeaponModel && !state.dead) {
-    const moving = (keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD']) && camera.position.y <= EYE_HEIGHT + 0.01;
-    const bobAmount = moving ? 0.006 : 0.0015, bobSpeed = moving ? 8 : 2;
-    currentWeaponModel.position.y = -0.25 + Math.sin(time / 1000 * bobSpeed) * bobAmount;
-  }
   renderer.render(scene, camera);
 }
 
@@ -383,6 +514,11 @@ function resetGame() {
   state.maxUnlocked = 0;
   state.velocity.set(0, 0, 0);
   state.lastFireTime = 0;
+  state.ads = false; state.sliding = false; state.slideTimer = 0;
+  state.killStreak = 0; state.lastKillTime = 0;
+  state.grenades = 2; state.lastGrenadeTime = 0; state.lastBashTime = 0;
+  state.damageBoost = 0; state.speedBoost = 0; state.spawnProtect = 0;
+  state.inspecting = false; state.scoreboard = false;
   WEAPONS.forEach((w, i) => {
     state.ammo[i] = w.magSize === Infinity ? Infinity : w.magSize;
     state.reserveAmmo[i] = w.reserve === Infinity ? Infinity : w.reserve;
@@ -406,4 +542,3 @@ function pauseGame() {
   if (document.pointerLockElement) document.exitPointerLock();
 }
 function resumeGame() { state.paused = false; document.getElementById('pauseScreen').style.display = 'none'; audio.resume(); renderer.domElement.requestPointerLock(); }
-

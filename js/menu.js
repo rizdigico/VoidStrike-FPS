@@ -149,6 +149,7 @@ function bindSettings() {
       if (!isNaN(v)) {
         state.settings.sensitivity = v;
         if (sensVal) sensVal.textContent = v.toFixed(2);
+        if (typeof saveSettings === 'function') saveSettings();
       }
     });
   }
@@ -161,6 +162,24 @@ function bindSettings() {
       if (!isNaN(v)) {
         state.settings.volume = v;
         if (volVal) volVal.textContent = v.toFixed(2);
+        if (typeof saveSettings === 'function') saveSettings();
+      }
+    });
+  }
+  const fov = document.getElementById('menuFov');
+  const fovVal = document.getElementById('menuFovVal');
+  if (fov) {
+    const initial = (state.settings.fov != null) ? state.settings.fov : 75;
+    fov.value = String(initial);
+    if (fovVal) fovVal.textContent = String(Math.round(initial));
+    fov.addEventListener('input', () => {
+      const v = parseFloat(fov.value);
+      if (!isNaN(v)) {
+        state.settings.fov = v;
+        camera.fov = v;
+        camera.updateProjectionMatrix();
+        if (fovVal) fovVal.textContent = String(Math.round(v));
+        if (typeof saveSettings === 'function') saveSettings();
       }
     });
   }
@@ -171,6 +190,7 @@ function bindSettings() {
       if (!btn) return;
       state.settings.crosshair = btn.dataset.crosshair || 'cross';
       if (typeof applyCrosshairStyle === 'function') applyCrosshairStyle();
+      if (typeof saveSettings === 'function') saveSettings();
       updateSegButtons(seg);
     });
   }
@@ -205,6 +225,22 @@ function syncSelections() {
   if (sensVal) sensVal.textContent = ((state.settings.sensitivity != null) ? state.settings.sensitivity : 1).toFixed(2);
   if (volVal) volVal.textContent = ((state.settings.volume != null) ? state.settings.volume : 0.7).toFixed(2);
   updateSegButtons(document.getElementById('menuCrosshair'));
+  const fov = document.getElementById('menuFov');
+  const fovVal = document.getElementById('menuFovVal');
+  if (fov) fov.value = String((state.settings.fov != null) ? state.settings.fov : 75);
+  if (fovVal) fovVal.textContent = String(Math.round((state.settings.fov != null) ? state.settings.fov : 75));
+  refreshRecords();
+}
+
+function refreshRecords() {
+  const el = document.getElementById('menuRecords');
+  if (!el) return;
+  const scores = (typeof loadScores === 'function') ? loadScores() : {};
+  const modes = ['classic', 'deathmatch', 'survival', 'timed'];
+  el.innerHTML = modes.map((m) => {
+    const v = scores[m];
+    return '<div class="record-row"><span>' + m.toUpperCase() + '</span><span>' + (v != null ? v + ' KILLS' : '—') + '</span></div>';
+  }).join('');
 }
 function openMainMenu() {
   syncSelections();
@@ -246,3 +282,22 @@ buildMapCards();
 buildDiffCards();
 bindSettings();
 if (typeof applyCrosshairStyle === 'function') applyCrosshairStyle();
+
+(function bindPauseSettings() {
+  const ps = document.getElementById('pauseSensitivity');
+  const pv = document.getElementById('pauseVolume');
+  if (ps) {
+    ps.value = String(state.settings.sensitivity || 1);
+    ps.addEventListener('input', () => {
+      const v = parseFloat(ps.value);
+      if (!isNaN(v)) { state.settings.sensitivity = v; if (typeof saveSettings === 'function') saveSettings(); }
+    });
+  }
+  if (pv) {
+    pv.value = String(state.settings.volume != null ? state.settings.volume : 0.7);
+    pv.addEventListener('input', () => {
+      const v = parseFloat(pv.value);
+      if (!isNaN(v)) { state.settings.volume = v; if (typeof saveSettings === 'function') saveSettings(); }
+    });
+  }
+})();

@@ -198,7 +198,9 @@ function updateEnemyAI(enemy, dt) {
       // Per-class distance bands: rushers close in, snipers keep their range
       const keepFar = cls === 'sniper' ? 15 : cls === 'rusher' ? 4 : cls === 'tank' ? 6 : 8;
       const keepNear = cls === 'sniper' ? 45 : cls === 'rusher' ? 14 : 20;
-      if (distToPlayer > keepNear) { moving = true; moveEnemy(enemy, dirToPlayer, enemy.speed, dt); }
+      const fleeing = enemy.health < enemy.maxHealth * 0.28 && cls !== 'tank' && distToPlayer < 14;
+      if (fleeing) { moving = true; moveEnemy(enemy, dirToPlayer.clone().negate(), enemy.speed * 0.95, dt); }
+      else if (distToPlayer > keepNear) { moving = true; moveEnemy(enemy, dirToPlayer, enemy.speed, dt); }
       else if (distToPlayer < keepFar) { moving = true; moveEnemy(enemy, dirToPlayer.clone().negate(), enemy.speed * 0.7, dt); }
       moveEnemy(enemy, strafeVec, enemy.speed * 0.4, dt); moving = true;
       if (now - enemy.lastFire > enemy.fireRate && distToPlayer < enemy.fireRange) { enemyShoot(enemy, dirToPlayer); enemy.lastFire = now; }

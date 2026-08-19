@@ -186,6 +186,88 @@ canvas { display: block; }
 .menu-btn:hover { transform: scale(1.05); }
 .overlay .info { color: #9aa7c7; font-size: 17px; margin-top: 10px; }
 .overlay .big-num { font-size: 40px; font-weight: 900; color: #00e5ff; margin: 14px 0 4px; }
+
+#blocker h1 { animation: titlePulse 3.6s ease-in-out infinite; }
+@keyframes titlePulse {
+  0%,100% { filter: drop-shadow(0 0 12px rgba(0,229,255,0.45)); }
+  50% { filter: drop-shadow(0 0 28px rgba(255,45,149,0.55)); }
+}
+
+#reloadBar {
+  position: absolute; top: 58%; left: 50%; transform: translateX(-50%);
+  width: 160px; height: 6px; background: rgba(0,0,0,0.55);
+  border: 1px solid rgba(0,229,255,0.4); border-radius: 3px; opacity: 0; overflow: hidden;
+}
+#reloadFill { height: 100%; width: 0; background: linear-gradient(90deg, #00e5ff, #ff2d95); box-shadow: 0 0 8px rgba(0,229,255,0.6); }
+#scopeOverlay {
+  display: none; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at center, transparent 16%, rgba(0,0,0,0.82) 21%, #000 62%);
+}
+#scopeOverlay.on { display: block; }
+#scopeOverlay::after {
+  content: ''; position: absolute; top: 50%; left: 50%; width: 18px; height: 18px;
+  transform: translate(-50%,-50%); border: 1px solid rgba(255,45,149,0.7); border-radius: 50%;
+}
+#scoreboard {
+  display: none; position: absolute; top: 12%; left: 50%; transform: translateX(-50%);
+  width: min(520px, 86vw); background: rgba(2,8,20,0.92); border: 1px solid rgba(0,229,255,0.4);
+  border-radius: 6px; padding: 14px 18px; color: #eaffff; pointer-events: none;
+  box-shadow: 0 0 30px rgba(0,229,255,0.15);
+}
+#scoreboard .sb-title { font-size: 13px; letter-spacing: 6px; color: #00e5ff; font-weight: 900; margin-bottom: 10px; text-align: center; }
+#scoreboard .sb-row { display: grid; grid-template-columns: 1.4fr 1fr 0.7fr 0.7fr; gap: 8px; font-size: 12px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.05); color: #9fb4d8; }
+#scoreboard .sb-row.you { color: #00e5ff; font-weight: 800; }
+#scoreboard .sb-row.dead { opacity: 0.4; }
+#streakBanner {
+  position: absolute; top: 28%; left: 50%; transform: translateX(-50%) scale(0.9);
+  font-size: 42px; font-weight: 900; letter-spacing: 8px; color: #ffd700;
+  text-shadow: 0 0 24px rgba(255,215,0,0.8); opacity: 0; pointer-events: none;
+}
+#streakBanner.show { animation: streakPop 1.6s ease-out forwards; }
+@keyframes streakPop {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.6); }
+  15% { opacity: 1; transform: translateX(-50%) scale(1.08); }
+  70% { opacity: 1; transform: translateX(-50%) scale(1); }
+  100% { opacity: 0; transform: translateX(-50%) scale(1); }
+}
+#dmgIndicator { position: absolute; inset: 0; pointer-events: none; }
+.dmg-tick {
+  position: absolute; top: 50%; left: 50%; width: 8px; height: 70px;
+  background: linear-gradient(180deg, rgba(255,40,70,0.95), transparent);
+  transform-origin: 50% 0; pointer-events: none; animation: dmgFade 0.65s ease-out forwards;
+}
+@keyframes dmgFade { to { opacity: 0; } }
+#compass {
+  position: absolute; top: 44px; left: 18px; color: #7fdfff; font-size: 11px;
+  letter-spacing: 3px; font-weight: 700; text-shadow: 0 0 8px rgba(0,229,255,0.4);
+}
+#grenadeHud {
+  position: absolute; bottom: 78px; left: 28px; color: #66cc33; font-size: 13px;
+  font-weight: 800; letter-spacing: 2px; text-shadow: 0 0 8px rgba(102,204,51,0.5);
+}
+#boostHud {
+  position: absolute; top: 72px; left: 50%; transform: translateX(-50%);
+  color: #ffd700; font-size: 12px; font-weight: 800; letter-spacing: 3px; opacity: 0;
+  text-shadow: 0 0 10px rgba(255,215,0,0.6);
+}
+#pickupToast {
+  position: absolute; top: 38%; left: 50%; transform: translateX(-50%);
+  color: #eaffff; font-size: 18px; font-weight: 800; letter-spacing: 3px; opacity: 0;
+  text-shadow: 0 0 14px rgba(0,229,255,0.7); pointer-events: none;
+}
+#pickupToast.show { animation: toastIn 1.4s ease-out forwards; }
+@keyframes toastIn {
+  0% { opacity: 0; transform: translateX(-50%) translateY(8px); }
+  15% { opacity: 1; transform: translateX(-50%) translateY(0); }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+#weaponWheel { max-height: 46vh; overflow: hidden; }
+.weapon-slot { padding: 2px 8px; font-size: 10px; }
+.pause-settings { margin-top: 18px; width: min(420px, 80vw); text-align: left; }
+.record-row { display: flex; justify-content: space-between; padding: 6px 12px; background: rgba(6,12,26,0.7); border: 1px solid rgba(90,120,200,0.22); border-radius: 4px; margin-bottom: 6px; font-size: 12px; letter-spacing: 2px; color: #9fc9e8; }
+.record-row span:last-child { color: #00e5ff; font-weight: 800; }
+#deathTip { margin-top: 8px; color: #6f7c9f; font-size: 13px; letter-spacing: 1px; }
 </style>
 </head>
 <body>
@@ -194,15 +276,15 @@ canvas { display: block; }
 <div id="blocker" class="overlay">
   <h1>VOID<span class="accent">STRIKE</span></h1>
   <h2>Browser FPS</h2>
-  <div class="subtitle">Gun-game through the void. Every kill levels up your arsenal — from a humble knife all the way to the mythic <span style="color:#ffd700;font-weight:700;">GOLDEN BLADE</span>. Land the winning kill with it to claim victory.</div>
+  <div class="subtitle">Gun-game through the void. Slide, ADS, and scavenge the arena. Every kill levels up your arsenal — from a humble knife all the way to the mythic <span style="color:#ffd700;font-weight:700;">GOLDEN BLADE</span>.</div>
   <button id="startBtn">ENTER THE VOID</button>
   <button id="menuBtn" class="menu-btn ghost">GAME SETUP</button>
   <div class="controls-info">
     <span>WASD</span> Move &nbsp;&bull;&nbsp; <span>MOUSE</span> Aim &nbsp;&bull;&nbsp; <span>CLICK</span> Shoot (hold for auto) &nbsp;&bull;&nbsp; <span>R</span> Reload<br>
-    <span>SPACE</span> Jump &nbsp;&bull;&nbsp; <span>SHIFT</span> Sprint &nbsp;&bull;&nbsp; <span>CTRL</span> Crouch &nbsp;&bull;&nbsp; <span>1-9</span> / <span>SCROLL</span> Weapons &nbsp;&bull;&nbsp; <span>ESC</span> Pause<br>
-    <span class="hl">ROCKET LAUNCHER</span> &amp; <span class="hl">CROSSBOW</span> are new — watch for splash damage!
+    <span>SPACE</span> Jump &nbsp;&bull;&nbsp; <span>SHIFT</span> Sprint &nbsp;&bull;&nbsp; <span>CTRL</span> Crouch / Slide &nbsp;&bull;&nbsp; <span>RMB</span> ADS<br>
+    <span>G</span> Grenade &nbsp;&bull;&nbsp; <span>F</span> Bash &nbsp;&bull;&nbsp; <span>TAB</span> Scoreboard &nbsp;&bull;&nbsp; <span>1-0</span> / <span>SCROLL</span> Weapons &nbsp;&bull;&nbsp; <span>ESC</span> Pause
   </div>
-  <div class="version">VOIDSTRIKE REVAMP</div>
+  <div class="version">VOIDSTRIKE COMPLETE</div>
 </div>
 
 <!-- ================= GAME SETUP ================= -->
@@ -232,6 +314,10 @@ canvas { display: block; }
         <input type="range" id="menuVolume" min="0" max="1" step="0.01" value="0.7">
       </div>
       <div class="setting-row">
+        <span class="setting-label">FOV <span class="val" id="menuFovVal">75</span></span>
+        <input type="range" id="menuFov" min="60" max="110" step="1" value="75">
+      </div>
+      <div class="setting-row">
         <span class="setting-label">Crosshair</span>
         <div class="seg-group" id="menuCrosshair">
           <button type="button" class="seg-btn" data-crosshair="cross">Cross</button>
@@ -239,6 +325,10 @@ canvas { display: block; }
           <button type="button" class="seg-btn" data-crosshair="none">None</button>
         </div>
       </div>
+    </section>
+    <section class="menu-section">
+      <h3 class="menu-heading">Records</h3>
+      <div id="menuRecords"></div>
     </section>
   </div>
   <div class="menu-actions">
@@ -267,12 +357,31 @@ canvas { display: block; }
   <div id="weaponWheel"></div>
   <div id="fps"></div>
   <div id="pauseHint">ESC = PAUSE</div>
+  <div id="reloadBar"><div id="reloadFill"></div></div>
+  <div id="scopeOverlay"></div>
+  <div id="scoreboard"></div>
+  <div id="streakBanner"></div>
+  <div id="dmgIndicator"></div>
+  <div id="compass"></div>
+  <div id="grenadeHud">G  ×2</div>
+  <div id="boostHud"></div>
+  <div id="pickupToast"></div>
 </div>
 
 <!-- ================= PAUSE ================= -->
 <div id="pauseScreen" class="overlay" style="display:none;">
   <h2>PAUSED</h2>
   <div class="info">Take a breath. The void waits.</div>
+  <div class="pause-settings">
+    <div class="setting-row">
+      <span class="setting-label">Sensitivity</span>
+      <input type="range" id="pauseSensitivity" min="0.2" max="3" step="0.05" value="1">
+    </div>
+    <div class="setting-row">
+      <span class="setting-label">Volume</span>
+      <input type="range" id="pauseVolume" min="0" max="1" step="0.01" value="0.7">
+    </div>
+  </div>
   <div class="menu-actions">
     <button id="resumeBtn" class="menu-btn cyan">RESUME</button>
     <button id="quitBtn" class="menu-btn ghost">QUIT TO MENU</button>
@@ -283,6 +392,7 @@ canvas { display: block; }
 <div id="deathScreen" class="overlay" style="display:none;">
   <h2>ELIMINATED</h2>
   <div class="info" id="deathInfo">Killed by the void</div>
+  <div id="deathTip">Tip: ADS with right-click to tighten your spread.</div>
   <button id="respawnBtn" class="menu-btn pink">RESPAWN</button>
 </div>
 

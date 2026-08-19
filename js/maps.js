@@ -23,6 +23,16 @@ function addBox(x, y, z, w, h, d, mat, castShadow = true) {
   return mesh;
 }
 
+// Visual-only prop — never added to collidables / mapObjects, so LOS and
+// movement stay byte-stable for existing arenas (and the E2E wall test).
+function addDecor(x, y, z, w, h, d, mat) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, y, z);
+  scene.add(mesh);
+  mapMeshes.push(mesh);
+  return mesh;
+}
+
 const MAPS = [
   {
     id: 'nexus',
@@ -33,6 +43,10 @@ const MAPS = [
     fogDensity: 0.007,
     lightColor: 0xccddff,
     accent: 0x00e5ff,
+    pickups: [
+      [36, 16, 'health'], [-36, -16, 'health'], [58, -46, 'ammo'], [-58, 46, 'ammo'],
+      [22, 52, 'damage'], [-22, -52, 'speed'], [76, 26, 'health'], [-76, -26, 'ammo'],
+    ],
     spawns: [
       [-80, 1.5, -80], [80, 1.5, -80], [-80, 1.5, 80], [80, 1.5, 80],
       [0, 1.5, -70], [0, 1.5, 70], [-70, 1.5, 0], [70, 1.5, 0],
@@ -119,6 +133,11 @@ const MAPS = [
         collidables.push({ mesh: b, box: new THREE.Box3().setFromObject(b) });
         mapObjects.push(b);
       });
+
+      const neon = new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x00e5ff, emissiveIntensity: 0.9, roughness: 0.3 });
+      addDecor(-40, 8.2, -40, 20.2, 0.12, 0.12, neon);
+      addDecor(40, 6.2, -30, 30.2, 0.12, 0.12, neon);
+      addDecor(0, 12.2, 0, 12.2, 0.12, 12.2, neon);
     },
   },
   {
@@ -130,6 +149,10 @@ const MAPS = [
     fogDensity: 0.009,
     lightColor: 0xffd9a0,
     accent: 0xffaa33,
+    pickups: [
+      [32, 18, 'health'], [-32, -18, 'health'], [48, -38, 'ammo'], [-48, 38, 'ammo'],
+      [18, 62, 'damage'], [-18, -62, 'speed'], [68, 22, 'health'],
+    ],
     spawns: [
       [-75, 1.5, -75], [75, 1.5, -75], [-75, 1.5, 75], [75, 1.5, 75],
       [-40, 1.5, 45], [40, 1.5, -45], [0, 1.5, -40], [0, 1.5, 40],
@@ -221,6 +244,10 @@ const MAPS = [
     fogDensity: 0.006,
     lightColor: 0x9fe8ff,
     accent: 0x00ffcc,
+    pickups: [
+      [38, 18, 'health'], [-38, -18, 'health'], [48, -42, 'ammo'], [-48, 42, 'ammo'],
+      [16, 58, 'damage'], [-16, -58, 'speed'], [62, 28, 'health'],
+    ],
     spawns: [
       [-75, 1.5, -75], [75, 1.5, -75], [-75, 1.5, 75], [75, 1.5, 75],
       [-50, 1.5, -50], [50, 1.5, 50], [-50, 1.5, 55], [50, 1.5, -55],
@@ -310,6 +337,10 @@ const MAPS = [
     fogDensity: 0.011,
     lightColor: 0xd9a0ff,
     accent: 0xff2d95,
+    pickups: [
+      [38, 18, 'health'], [-38, -18, 'health'], [52, -44, 'ammo'], [-52, 44, 'ammo'],
+      [18, 64, 'damage'], [-18, -64, 'speed'], [72, 28, 'health'],
+    ],
     spawns: [
       [-75, 1.5, -75], [75, 1.5, -75], [-75, 1.5, 75], [75, 1.5, 75],
       [-60, 1.5, -40], [60, 1.5, 40], [-60, 1.5, 40], [60, 1.5, -40],
@@ -404,6 +435,10 @@ const MAPS = [
     fogDensity: 0.0075,
     lightColor: 0xa8ffc0,
     accent: 0xaa55ff,
+    pickups: [
+      [34, 16, 'health'], [-34, -16, 'health'], [50, -40, 'ammo'], [-50, 40, 'ammo'],
+      [18, 66, 'damage'], [-18, -66, 'speed'], [70, 24, 'health'],
+    ],
     spawns: [
       [-75, 1.5, -75], [75, 1.5, -75], [-75, 1.5, 75], [75, 1.5, 75],
       [-50, 1.5, -20], [50, 1.5, 20], [-50, 1.5, 45], [50, 1.5, -45],
@@ -490,6 +525,166 @@ const MAPS = [
       // Ramps
       const rampGeo = new THREE.BoxGeometry(6, 0.5, 12);
       [[-40, 2, -80, -0.3], [40, 2, 80, 0.3]].forEach(([x, y, z, r]) => {
+        const ramp = new THREE.Mesh(rampGeo, matMetal);
+        ramp.position.set(x, y, z);
+        ramp.rotation.x = r;
+        ramp.castShadow = true; ramp.receiveShadow = true;
+        scene.add(ramp);
+        mapMeshes.push(ramp);
+        collidables.push({ mesh: ramp, box: new THREE.Box3().setFromObject(ramp) });
+        mapObjects.push(ramp);
+      });
+    },
+  },
+  {
+    id: 'foundry',
+    name: 'ABYSS FOUNDRY',
+    tagline: 'A sunken forge. Lava channels, catwalks, and molten cover.',
+    skyColor: 0x140806,
+    fogColor: 0x140806,
+    fogDensity: 0.0085,
+    lightColor: 0xffb080,
+    accent: 0xff5522,
+    pickups: [
+      [36, 20, 'health'], [-36, -20, 'health'], [50, -42, 'ammo'], [-50, 42, 'ammo'],
+      [20, 60, 'damage'], [-20, -60, 'speed'], [70, 30, 'health'],
+    ],
+    spawns: [
+      [-75, 1.5, -75], [75, 1.5, -75], [-75, 1.5, 75], [75, 1.5, 75],
+      [-45, 1.5, -20], [45, 1.5, 20], [-45, 1.5, 40], [45, 1.5, -40],
+      [0, 1.5, -50], [0, 1.5, 50],
+    ],
+    build() {
+      const groundGeo = new THREE.PlaneGeometry(200, 200);
+      const groundMesh = new THREE.Mesh(groundGeo, matFloor);
+      groundMesh.rotation.x = -Math.PI / 2;
+      groundMesh.receiveShadow = true;
+      scene.add(groundMesh);
+      mapMeshes.push(groundMesh);
+
+      const skyGeo = new THREE.SphereGeometry(200, 16, 16);
+      const skyMat = new THREE.MeshBasicMaterial({ color: 0x140806, side: THREE.BackSide });
+      const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+      scene.add(skyMesh);
+      mapMeshes.push(skyMesh);
+
+      const matSlag = new THREE.MeshStandardMaterial({ color: 0x3a2418, roughness: 0.85 });
+      const matLava = new THREE.MeshStandardMaterial({ color: 0xff5522, emissive: 0xff3300, emissiveIntensity: 0.9, roughness: 0.4 });
+      const matIron = new THREE.MeshStandardMaterial({ color: 0x4a3a32, roughness: 0.45, metalness: 0.7 });
+
+      const wallH = 12, wallT = 1.5;
+      addBox(0, wallH / 2, -95, 190, wallH, wallT, matWall);
+      addBox(0, wallH / 2, 95, 190, wallH, wallT, matWall);
+      addBox(-95, wallH / 2, 0, wallT, wallH, 190, matWall);
+      addBox(95, wallH / 2, 0, wallT, wallH, 190, matWall);
+
+      addBox(-50, 3, -50, 18, 6, 18, matSlag);
+      addBox(50, 3, 50, 18, 6, 18, matSlag);
+      addBox(-50, 3, 50, 14, 6, 14, matIron);
+      addBox(50, 3, -50, 14, 6, 14, matIron);
+
+      addBox(0, 0.2, 0, 80, 0.15, 6, matLava);
+      addBox(0, 0.2, 0, 6, 0.15, 80, matLava);
+
+      addBox(-20, 2, -15, 10, 4, 1.5, matIron);
+      addBox(20, 2, 15, 10, 4, 1.5, matIron);
+      addBox(-15, 2, 25, 1.5, 4, 12, matIron);
+      addBox(15, 2, -25, 1.5, 4, 12, matIron);
+
+      addBox(0, 4.75, -40, 22, 0.5, 6, matIron);
+      addBox(-8, 1.5, -40, 1.5, 3, 1.5, matMetal);
+      addBox(8, 1.5, -40, 1.5, 3, 1.5, matMetal);
+      addBox(0, 4.75, 40, 22, 0.5, 6, matIron);
+      addBox(-8, 1.5, 40, 1.5, 3, 1.5, matMetal);
+      addBox(8, 1.5, 40, 1.5, 3, 1.5, matMetal);
+
+      [[-28, 12], [28, -12], [-12, 55], [12, -55], [-62, 10], [62, -10],
+       [-70, -30], [70, 30], [-8, 72], [8, -72]].forEach(([x, z]) => addBox(x, 1.5, z, 3, 3, 3, matCrate));
+
+      addDecor(-50, 6.2, -50, 18, 0.1, 0.1, matLava);
+      addDecor(50, 6.2, 50, 18, 0.1, 0.1, matLava);
+
+      const rampGeo = new THREE.BoxGeometry(6, 0.5, 12);
+      [[-30, 2, -30, -0.3], [30, 2, 30, 0.3]].forEach(([x, y, z, r]) => {
+        const ramp = new THREE.Mesh(rampGeo, matMetal);
+        ramp.position.set(x, y, z);
+        ramp.rotation.x = r;
+        ramp.castShadow = true; ramp.receiveShadow = true;
+        scene.add(ramp);
+        mapMeshes.push(ramp);
+        collidables.push({ mesh: ramp, box: new THREE.Box3().setFromObject(ramp) });
+        mapObjects.push(ramp);
+      });
+    },
+  },
+  {
+    id: 'frost',
+    name: 'FROST SPIRE',
+    tagline: 'A frozen spire field. Long sightlines, icy pillars, high ground.',
+    skyColor: 0x071018,
+    fogColor: 0x071018,
+    fogDensity: 0.0065,
+    lightColor: 0xb8e4ff,
+    accent: 0x66ddff,
+    pickups: [
+      [34, 22, 'health'], [-34, -22, 'health'], [48, -48, 'ammo'], [-48, 48, 'ammo'],
+      [16, 62, 'damage'], [-16, -62, 'speed'], [66, 18, 'health'],
+    ],
+    spawns: [
+      [-75, 1.5, -75], [75, 1.5, -75], [-75, 1.5, 75], [75, 1.5, 75],
+      [-40, 1.5, 10], [40, 1.5, -10], [-40, 1.5, -40], [40, 1.5, 40],
+      [0, 1.5, -55], [0, 1.5, 55],
+    ],
+    build() {
+      const groundGeo = new THREE.PlaneGeometry(200, 200);
+      const groundMesh = new THREE.Mesh(groundGeo, matFloor);
+      groundMesh.rotation.x = -Math.PI / 2;
+      groundMesh.receiveShadow = true;
+      scene.add(groundMesh);
+      mapMeshes.push(groundMesh);
+
+      const skyGeo = new THREE.SphereGeometry(200, 16, 16);
+      const skyMat = new THREE.MeshBasicMaterial({ color: 0x071018, side: THREE.BackSide });
+      const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+      scene.add(skyMesh);
+      mapMeshes.push(skyMesh);
+
+      const matIce = new THREE.MeshStandardMaterial({ color: 0x8ec8e8, roughness: 0.25, metalness: 0.45 });
+      const matSnow = new THREE.MeshStandardMaterial({ color: 0x9bb4c8, roughness: 0.8 });
+      const matGlowIce = new THREE.MeshStandardMaterial({ color: 0x66ddff, emissive: 0x2288aa, emissiveIntensity: 0.7, roughness: 0.3 });
+
+      const wallH = 12, wallT = 1.5;
+      addBox(0, wallH / 2, -95, 190, wallH, wallT, matWall);
+      addBox(0, wallH / 2, 95, 190, wallH, wallT, matWall);
+      addBox(-95, wallH / 2, 0, wallT, wallH, 190, matWall);
+      addBox(95, wallH / 2, 0, wallT, wallH, 190, matWall);
+
+      addBox(0, 1, 0, 16, 2, 16, matSnow);
+      addBox(0, 3, 0, 6, 2, 6, matIce);
+      addBox(0, 6, 0, 2.2, 8, 2.2, matGlowIce);
+
+      [[-28, -28], [28, 28], [-28, 28], [28, -28], [-55, 0], [55, 0],
+       [0, -55], [0, 55], [-42, 18], [42, -18]].forEach(([x, z], i) => {
+        addBox(x, 3 + (i % 3), z, 2.2, 6 + (i % 3) * 2, 2.2, matIce);
+      });
+
+      addBox(-18, 2, 12, 8, 4, 1, matSnow);
+      addBox(18, 2, -12, 1, 4, 8, matSnow);
+      addBox(-18, 2, -12, 8, 4, 1, matSnow);
+      addBox(18, 2, 12, 1, 4, 8, matSnow);
+
+      addBox(0, 4.75, -72, 24, 0.5, 8, matSnow);
+      addBox(-8, 1.5, -72, 1.5, 3, 1.5, matIce);
+      addBox(8, 1.5, -72, 1.5, 3, 1.5, matIce);
+      addBox(0, 4.75, 72, 24, 0.5, 8, matSnow);
+      addBox(-8, 1.5, 72, 1.5, 3, 1.5, matIce);
+      addBox(8, 1.5, 72, 1.5, 3, 1.5, matIce);
+
+      [[-35, 20], [35, -20], [-12, 48], [12, -48], [-62, -12], [62, 12],
+       [-70, 40], [70, -40], [-6, 80], [6, -80]].forEach(([x, z]) => addBox(x, 1.5, z, 3, 3, 3, matCrate));
+
+      const rampGeo = new THREE.BoxGeometry(6, 0.5, 12);
+      [[-40, 2, -20, -0.3], [40, 2, 20, 0.3]].forEach(([x, y, z, r]) => {
         const ramp = new THREE.Mesh(rampGeo, matMetal);
         ramp.position.set(x, y, z);
         ramp.rotation.x = r;

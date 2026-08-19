@@ -11,5 +11,7 @@ const WEAPONS = [
   { name: 'MINIGUN',          type: 'hitscan',  damage: 15,  fireRate: 0.06, magSize: 100, reserve: 300, range: 90,  spread: 0.09,  speed: 0, auto: true,  pellets: 1, reloadTime: 3.5,  color: 0x999999, moveSpeed: 0.85, flashColor: 0xffaa33 },
   { name: 'PLASMA RIFLE',     type: 'projectile', damage: 60, fireRate: 0.35, magSize: 12, reserve: 60,  range: 200, spread: 0.006, speed: 50, auto: false, pellets: 1, reloadTime: 2.0,  color: 0x00ffcc, moveSpeed: 0.95, splash: true, splashRadius: 3.5, flashColor: 0x00ffcc },
   { name: 'GRENADE LAUNCHER', type: 'projectile', damage: 90, fireRate: 0.9,  magSize: 4,  reserve: 16,  range: 180, spread: 0.05,  speed: 32, auto: false, pellets: 1, reloadTime: 2.6,  color: 0x66cc33, moveSpeed: 0.9,  splash: true, splashRadius: 8, flashColor: 0x66cc33 },
+  { name: 'RAILGUN',          type: 'hitscan',  damage: 125, fireRate: 1.35, magSize: 3,  reserve: 12,  range: 260, spread: 0.001, speed: 0, auto: false, pellets: 1, reloadTime: 2.4,  color: 0x66aaff, moveSpeed: 0.88, flashColor: 0x88ccff },
+  { name: 'FLAMETHROWER',     type: 'hitscan',  damage: 8,   fireRate: 0.05, magSize: 80, reserve: 160, range: 14,  spread: 0.12,  speed: 0, auto: true,  pellets: 1, reloadTime: 2.8,  color: 0xff6622, moveSpeed: 0.92, flashColor: 0xff6622 },
   { name: 'GOLDEN BLADE',     type: 'melee',    damage: 100, fireRate: 0.4,  magSize: Infinity, reserve: Infinity, range: 4,   spread: 0,     speed: 0, auto: false, pellets: 1, reloadTime: 0,    color: 0xffd700, moveSpeed: 1.4, melee: true },
 ];
